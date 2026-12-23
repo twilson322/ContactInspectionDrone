@@ -1,0 +1,307 @@
+// Runs the published studies and writes results/<name>.json. Usage: study [name]
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <fstream>
+#include <functional>
+#include <numeric>
+#include <sstream>
+#include <string>
+#include <thread>
+
+#include "drone/simulation.hpp"
+
+using namespace drone;
+
+namespace {
+constexpr double kGustShare = 0.3;  // gust standard deviation over mean wind
+
+void inParallel(int count, const std::function<void(int)>& job) {
+  std::atomic<int> next{0};
+  const auto work = [&] { for (int i; (i = next++) < count;) job(i); };
+  std::vector<std::thread> threads;
+  for (unsigned i = 1; i < std::max(1u, std::thread::hardware_concurrency()); ++i) threads.emplace_back(work);
+  work();
+  for (auto& thread : threads) thread.join();
+}
+
+std::string list(const std::vector<std::string>& rows) {
+  std::string out = "[\n";
+  for (size_t i = 0; i < rows.size(); ++i) out += "  " + rows[i] + (i + 1 < rows.size() ? ",\n" : "\n");
+  return out + "]\n";
+}
+
+template <typename Values>
+std::string list(const Values& values) {
+  std::ostringstream out;
+  out << "[";
+  for (size_t i = 0; i < size_t(values.size()); ++i) out << (i ? ", " : "") << values[Eigen::Index(i)];
+  out << "]";
+  return out.str();
+}
+
+Parameters inWind(Parameters p, double mean) {
+  p.mean_wind = mean, p.gust = kGustShare * mean;
+  return p;
+}
+
+struct Outcome { bool reading = false, crashed = false, slid = false; double seconds = 0, peak = 0, steadiest = 0, force_error = 0, slide_error = 0, tilt = 0; int lost = 0; };
+
+Outcome fly(const Parameters& p, const Wall& wall, const Task& task, unsigned seed) {
+  Simulation s(p, wall, seed, wall.surface(0, 0) + 1.6 * wall.normal(wall.surface(0, 0)));
+  s.start(task);
+  Outcome out;
+  double squares = 0, tilt = 0;
+  long samples = 0;
+  while (s.time() < 60 && s.controller().phase() != Phase::kDone && !s.crashed()) {
+    s.step();
+    out.steadiest = std::max(out.steadiest, s.truth().window);
+    if (s.controller().phase() == Phase::kPress && s.controller().commandedForce() >= p.force) squares += std::pow(s.truth().force - p.force, 2), tilt = std::max(tilt, s.truth().tilt), ++samples;
+  }
+  out.reading = s.truth().reading;
+  out.crashed = s.crashed();
+  out.slid = out.reading && !out.crashed && s.controller().contactsLost() == 0 && s.controller().phase() == Phase::kDone;
+  out.seconds = s.time();
+  out.peak = s.truth().peak;
+  out.force_error = samples ? std::sqrt(squares / double(samples)) : 0;
+  out.tilt = tilt * 180 / kPi;
+  out.slide_error = s.truth().slide_error;
+  out.lost = s.controller().contactsLost();
+  return out;
+}
+
+struct Summary { double readings = 0, crashes = 0, slid = 0, seconds = 0, peak = 0, worst_peak = 0, force_error = 0, slide_error = 0, tilt = 0; };
+
+Summary flyMany(const Parameters& p, const Wall& wall, const Task& task, int first, int count) {
+  Summary out;
+  for (int seed = first; seed < first + count; ++seed) {
+    const Outcome o = fly(p, wall, task, unsigned(seed));
+    out.readings += o.reading, out.crashes += o.crashed, out.slid += o.slid, out.seconds += o.seconds / count, out.peak += o.peak / count, out.force_error += o.force_error / count, out.slide_error += o.slide_error / count, out.tilt += o.tilt / count;
+    out.worst_peak = std::max(out.worst_peak, o.peak);
+  }
+  return out;
+}
+
+std::string describe(const Summary& s, int flights) {
+  std::ostringstream out;
+  out << "\"flights\": " << flights << ", \"readings\": " << s.readings << ", \"crashes\": " << s.crashes << ", \"slid\": " << s.slid << ", \"seconds\": " << s.seconds << ", \"peak\": " << s.peak
+      << ", \"worst_peak\": " << s.worst_peak << ", \"force_error\": " << s.force_error << ", \"slide_error\": " << s.slide_error << ", \"tilt\": " << s.tilt;
+  return out.str();
+}
+
+using Row = std::pair<std::string, std::function<Summary()>>;
+
+std::string table(const std::vector<Row>& rows, int flights) {
+  std::vector<std::string> out(rows.size());
+  inParallel(int(rows.size()), [&](int i) { out[size_t(i)] = "{" + rows[size_t(i)].first + ", " + describe(rows[size_t(i)].second(), flights) + "}"; });
+  return list(out);
+}
+
+std::string number(const char* name, double value) {
+  std::ostringstream out;
+  out << "\"" << name << "\": " << value;
+  return out.str();
+}
+
+// Both drones in rising wind, on seeds the tuning never saw.
+std::string wind() {
+  constexpr int kFlights = 200;
+  std::vector<Row> rows;
+  for (const double speed : {0, 2, 4, 6, 8, 10, 12})
+    for (const bool tilted : {true, false})
+      rows.push_back({number("wind", speed) + ", \"tilted\": " + (tilted ? "true" : "false"), [=] { return flyMany(inWind(tilted ? Parameters{} : Parameters::quadrotor(), speed), Wall{}, {}, 5001, kFlights); }});
+  return table(rows, kFlights);
+}
+
+// How far the rotors lean out against what the drone can then do: pushing, hovering, and readings in strong wind.
+std::string cant() {
+  constexpr int kFlights = 100;
+  std::vector<Row> rows;
+  for (const double degrees : {12, 16, 20, 24, 28, 32, 36, 40, 45}) {
+    Parameters p = inWind({}, 8);
+    p.cant = radians(degrees);
+    rows.push_back({number("cant", degrees) + ", " + number("push", pushLimit(p, 0, Vec3::UnitX())) + ", " + number("power", hoverPower(p)), [=] { return flyMany(p, Wall{}, {}, 6001, kFlights); }});
+  }
+  return table(rows, kFlights);
+}
+
+// Walls that lean toward or away from the drone, next to what the rotor limits allow on paper.
+std::string lean() {
+  constexpr int kFlights = 60;
+  std::vector<Row> rows;
+  for (int degrees = -25; degrees <= 25; degrees += 5)
+    for (const double speed : {0, 6}) {
+      const double angle = radians(degrees);
+      const Parameters p = inWind({}, speed);
+      rows.push_back({number("lean", degrees) + ", " + number("wind", speed) + ", " + number("push", pushLimit(p, angle, Vec3(std::cos(angle), 0, std::sin(angle)))) + ", " + number("pull", pushLimit(p, angle, Vec3(-std::cos(angle), 0, -std::sin(angle)))), [=] { return flyMany(p, Wall{angle, 0}, {}, 7001, kFlights); }});
+    }
+  return table(rows, kFlights);
+}
+
+// Pressing at one place and then dragging the probe a meter along the wall.
+std::string slide() {
+  constexpr int kFlights = 100;
+  std::vector<Row> rows;
+  for (const double speed : {0, 4, 8})
+    for (const double pace : {0.05, 0.1, 0.2}) {
+      Parameters p = inWind({}, speed);
+      p.slide_speed = pace;
+      rows.push_back({number("wind", speed) + ", " + number("pace", pace), [=] { return flyMany(p, Wall{}, {0, 0, 1, 0}, 8001, kFlights); }});
+    }
+  return table(rows, kFlights);
+}
+
+// Up around a level pipe, where the probe has to keep turning to stay square to the surface.
+std::string pipe() {
+  constexpr int kFlights = 60;
+  std::vector<Row> rows;
+  for (const double radius : {0.4, 0.6, 1.0, 2.0})
+    for (const double speed : {0, 6})
+      rows.push_back({number("radius", radius) + ", " + number("wind", speed), [=] { return flyMany(inWind({}, speed), Wall{0, radius}, {0, 0, 0, 0.1 * radius}, 9001, kFlights); }});
+  return table(rows, kFlights);
+}
+
+// How slow and how late the force loop may be.
+std::string loop() {
+  constexpr int kFlights = 40;
+  std::vector<Row> rows;
+  for (const int rate : {20, 50, 100, 250})
+    for (const double latency : {0, 10, 20, 30, 40, 60, 80}) {
+      Parameters p;
+      p.force_rate = rate;
+      p.force_latency = latency / 1000;
+      rows.push_back({number("rate", rate) + ", " + number("latency", latency), [=] { return flyMany(p, Wall{}, {}, 10001, kFlights); }});
+    }
+  return table(rows, kFlights);
+}
+
+// The pull of the rotor wash along a wall is poorly known, so it is swept from none to four times the assumed one.
+std::string suction() {
+  constexpr int kFlights = 100;
+  std::vector<Row> rows;
+  for (const double share : {0.0, 0.05, 0.1, 0.2, 0.3, 0.4}) {
+    Parameters p = inWind({}, 6);
+    p.wall_suction = share;
+    rows.push_back({number("suction", share), [=] { return flyMany(p, Wall{}, {}, 11001, kFlights); }});
+  }
+  return table(rows, kFlights);
+}
+
+std::string approach() {
+  constexpr int kFlights = 60;
+  std::vector<Row> rows;
+  for (const double speed : {0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5})
+    for (const double stiffness : {3000.0, 20000.0}) {
+      Parameters p = inWind({}, 4);
+      p.approach_speed = speed;
+      p.probe_stiffness = stiffness;
+      p.probe_damping *= std::sqrt(stiffness / 3000);  // the same share of critical damping
+      rows.push_back({number("speed", speed) + ", " + number("stiffness", stiffness), [=] { return flyMany(p, Wall{}, {}, 12001, kFlights); }});
+    }
+  return table(rows, kFlights);
+}
+
+// What each part of the controller is worth in strong wind.
+std::string parts() {
+  constexpr int kFlights = 200;
+  std::vector<Row> rows;
+  const auto add = [&](const char* name, const std::function<void(Parameters&)>& change) {
+    Parameters p = inWind({}, 8);
+    change(p);
+    rows.push_back({std::string("\"without\": \"") + name + "\"", [=] { return flyMany(p, Wall{}, {}, 13001, kFlights); }});
+  };
+  add("nothing", [](Parameters&) {});
+  add("wind", [](Parameters& p) { p.mean_wind = p.gust = 0; });
+  add("wind and sensor bias", [](Parameters& p) { p.mean_wind = p.gust = p.force_bias = 0; });
+  add("disturbance", [](Parameters& p) { p.estimate_disturbance = false; });
+  add("motors", [](Parameters& p) { p.lead_motors = false; });
+  add("integral", [](Parameters& p) { p.force_integral = 0; });
+  return table(rows, kFlights);
+}
+
+// One flight in strong wind, for the time plot.
+std::string flight() {
+  const Parameters p = inWind({}, 8);
+  Simulation s(p, Wall{}, 5007);
+  s.start({0, 0, 1, 0});
+  std::vector<double> time, force, wind_speed, distance;
+  std::vector<int> phase;
+  while (s.controller().phase() != Phase::kDone && s.time() < 60) {
+    s.step();
+    if (std::lround(s.time() * p.control_rate) % 25) continue;
+    time.push_back(s.time());
+    force.push_back(s.truth().force);
+    wind_speed.push_back(s.wind().norm());
+    distance.push_back(-s.motion().position.x() - p.tip.x());
+    phase.push_back(int(s.controller().phase()));
+  }
+  std::ostringstream out;
+  out << "{\"wind\": 8, \"reading\": " << (s.truth().reading ? "true" : "false") << ", \"slide_error\": " << s.truth().slide_error << ",\n \"time\": " << list(time) << ",\n \"force\": " << list(force)
+      << ",\n \"wind_speed\": " << list(wind_speed) << ",\n \"distance\": " << list(distance) << ",\n \"phase\": " << list(phase) << "}\n";
+  return out.str();
+}
+
+using Gains = std::array<double, 7>;
+const std::array<const char*, 7> kGainNames = {"position_bandwidth", "attitude_bandwidth", "force_gain", "force_integral", "contact_damping", "observer_cutoff", "attitude_integral"};
+
+Parameters withGains(Parameters p, const Gains& g) {
+  p.position_bandwidth = g[0], p.attitude_bandwidth = g[1], p.force_gain = g[2], p.force_integral = g[3], p.contact_damping = g[4], p.observer_cutoff = g[5], p.attitude_integral = g[6];
+  return p;
+}
+
+// Searches the same seven gains for both drones with the same effort, on flights in 3 to 10 m/s of wind. Half of
+// them have a force signal three times as late as it should be.
+std::string tuning() {
+  constexpr int kCandidates = 300, kRounds = 5, kKept = 8, kTraining = 24;
+  const Gains low = {0.8, 6, 0, 0.1, 0.5, 0.3, 0.2}, high = {6, 40, 1.2, 8, 40, 5, 8};
+  std::vector<std::string> rows;
+  for (const bool tilted : {true, false}) {
+    const Parameters base = tilted ? Parameters{} : Parameters::quadrotor();
+    const auto score = [&](const Gains& gains) {
+      double total = 0;
+      for (int k = 0; k < kTraining; ++k) {
+        Parameters p = withGains(inWind(base, 3 + 7.0 * k / (kTraining - 1)), gains);
+        p.force_latency = k % 2 ? 0.03 : 0.01;  // gains that only work with a perfect force signal lose
+        const Outcome o = fly(p, Wall{}, {}, unsigned(1000 + k));
+        total += o.reading + 0.3 * std::min(1.0, o.steadiest / base.hold) - 0.3 * o.crashed - 0.1 * std::min(o.force_error, 1.0) - 0.003 * o.seconds;
+      }
+      return total / kTraining;
+    };
+    std::mt19937 random(1);
+    std::uniform_real_distribution<double> uniform(0, 1);
+    std::vector<std::pair<double, Gains>> tried;
+    for (int round = 0; round < kRounds; ++round) {
+      std::vector<Gains> next(kCandidates);
+      for (Gains& g : next) {
+        const Gains* parent = round ? &tried[size_t(uniform(random) * kKept)].second : nullptr;
+        for (size_t k = 0; k < g.size(); ++k)
+          g[k] = parent ? std::clamp((*parent)[k] * std::exp((uniform(random) - 0.5) * 1.2 / round), low[k], high[k])
+                 : low[k] > 0 ? low[k] * std::pow(high[k] / low[k], uniform(random)) : high[k] * uniform(random);
+      }
+      std::vector<double> scores(next.size());
+      inParallel(kCandidates, [&](int i) { scores[size_t(i)] = score(next[size_t(i)]); });
+      for (size_t i = 0; i < next.size(); ++i) tried.push_back({scores[i], next[i]});
+      std::sort(tried.begin(), tried.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    }
+    std::ostringstream row;
+    row << "{\"tilted\": " << (tilted ? "true" : "false") << ", \"tried\": " << tried.size() << ", \"training_flights\": " << kTraining << ", \"score\": " << tried[0].first;
+    for (size_t k = 0; k < kGainNames.size(); ++k) row << ", \"" << kGainNames[k] << "\": " << tried[0].second[k];
+    rows.push_back(row.str() + "}");
+  }
+  return list(rows);
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+  const std::pair<const char*, std::string (*)()> studies[] = {{"tuning", tuning}, {"wind", wind}, {"cant", cant}, {"lean", lean}, {"slide", slide}, {"pipe", pipe}, {"loop", loop},
+                                                               {"suction", suction}, {"approach", approach}, {"parts", parts}, {"flight", flight}};
+  bool ran = false;
+  for (const auto& [name, study] : studies) {
+    if (argc > 1 && std::string(argv[1]) != name) continue;
+    std::printf("%s\n", name);
+    std::fflush(stdout);
+    std::ofstream(std::string("results/") + name + ".json") << study();
+    ran = true;
+  }
+  if (!ran) return std::fprintf(stderr, "studies: tuning wind cant lean slide pipe loop suction approach parts flight\n"), 1;
+}

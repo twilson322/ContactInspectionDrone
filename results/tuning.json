@@ -1,0 +1,4 @@
+[
+  {"tilted": true, "tried": 1500, "training_flights": 24, "score": 1.20367, "position_bandwidth": 1.54082, "attitude_bandwidth": 11.9953, "force_gain": 0.232447, "force_integral": 5.67106, "contact_damping": 2.88843, "observer_cutoff": 0.676802, "attitude_integral": 0.637411},
+  {"tilted": false, "tried": 1500, "training_flights": 24, "score": 1.04106, "position_bandwidth": 1.70232, "attitude_bandwidth": 17.2702, "force_gain": 0.612299, "force_integral": 0.1, "contact_damping": 1.13011, "observer_cutoff": 0.34309, "attitude_integral": 0.427316}
+]

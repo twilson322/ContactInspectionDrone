@@ -1,0 +1,11 @@
+[
+  {"wind": 0, "pace": 0.05, "flights": 100, "readings": 100, "crashes": 0, "slid": 100, "seconds": 28.2139, "peak": 8.92715, "worst_peak": 10.8015, "force_error": 0.13296, "slide_error": 0.0869388, "tilt": 0.968589},
+  {"wind": 0, "pace": 0.1, "flights": 100, "readings": 100, "crashes": 0, "slid": 100, "seconds": 18.2221, "peak": 8.92715, "worst_peak": 10.8015, "force_error": 0.13296, "slide_error": 0.088467, "tilt": 0.968589},
+  {"wind": 0, "pace": 0.2, "flights": 100, "readings": 100, "crashes": 0, "slid": 100, "seconds": 13.2544, "peak": 8.92715, "worst_peak": 10.8015, "force_error": 0.13296, "slide_error": 0.0959204, "tilt": 0.968589},
+  {"wind": 4, "pace": 0.05, "flights": 100, "readings": 100, "crashes": 0, "slid": 100, "seconds": 28.3079, "peak": 8.91478, "worst_peak": 10.9428, "force_error": 0.132317, "slide_error": 0.0927744, "tilt": 0.987375},
+  {"wind": 4, "pace": 0.1, "flights": 100, "readings": 100, "crashes": 0, "slid": 100, "seconds": 18.3165, "peak": 8.91478, "worst_peak": 10.9428, "force_error": 0.132317, "slide_error": 0.0930375, "tilt": 0.987375},
+  {"wind": 4, "pace": 0.2, "flights": 100, "readings": 100, "crashes": 0, "slid": 100, "seconds": 13.3482, "peak": 8.91478, "worst_peak": 10.9428, "force_error": 0.132317, "slide_error": 0.0942759, "tilt": 0.987375},
+  {"wind": 8, "pace": 0.05, "flights": 100, "readings": 90, "crashes": 6, "slid": 83, "seconds": 31.6223, "peak": 9.75653, "worst_peak": 36.0904, "force_error": 0.197994, "slide_error": 0.143737, "tilt": 1.29896},
+  {"wind": 8, "pace": 0.1, "flights": 100, "readings": 90, "crashes": 4, "slid": 87, "seconds": 21.8943, "peak": 9.75653, "worst_peak": 36.0904, "force_error": 0.197994, "slide_error": 0.141949, "tilt": 1.29896},
+  {"wind": 8, "pace": 0.2, "flights": 100, "readings": 90, "crashes": 4, "slid": 87, "seconds": 16.941, "peak": 9.75653, "worst_peak": 36.0904, "force_error": 0.197994, "slide_error": 0.143473, "tilt": 1.29896}
+]

@@ -1,0 +1,8 @@
+[
+  {"without": "nothing", "flights": 200, "readings": 174, "crashes": 6, "slid": 172, "seconds": 11.2375, "peak": 10.3969, "worst_peak": 72.7933, "force_error": 0.191653, "slide_error": 0, "tilt": 1.20106},
+  {"without": "wind", "flights": 200, "readings": 198, "crashes": 0, "slid": 198, "seconds": 7.71332, "peak": 8.99316, "worst_peak": 11.3512, "force_error": 0.133341, "slide_error": 0, "tilt": 0.932463},
+  {"without": "wind and sensor bias", "flights": 200, "readings": 200, "crashes": 0, "slid": 200, "seconds": 7.68301, "peak": 8.98928, "worst_peak": 11.4016, "force_error": 0.0940222, "slide_error": 0, "tilt": 0.92789},
+  {"without": "disturbance", "flights": 200, "readings": 0, "crashes": 39, "slid": 0, "seconds": 56.3046, "peak": 20.0142, "worst_peak": 104.612, "force_error": 0, "slide_error": 0, "tilt": 0},
+  {"without": "motors", "flights": 200, "readings": 167, "crashes": 5, "slid": 158, "seconds": 12.6768, "peak": 10.4427, "worst_peak": 74.0517, "force_error": 0.203634, "slide_error": 0, "tilt": 1.38723},
+  {"without": "integral", "flights": 200, "readings": 137, "crashes": 7, "slid": 137, "seconds": 13.441, "peak": 10.3961, "worst_peak": 72.7933, "force_error": 0.2984, "slide_error": 0, "tilt": 1.28688}
+]

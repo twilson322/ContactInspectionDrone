@@ -1,0 +1,11 @@
+[
+  {"cant": 12, "push": 3.0155, "power": 1.0337, "flights": 100, "readings": 0, "crashes": 99, "slid": 0, "seconds": 15.1849, "peak": 41.6947, "worst_peak": 92.8659, "force_error": 0.193984, "slide_error": 0, "tilt": 0.282209},
+  {"cant": 16, "push": 4.07061, "power": 1.06105, "flights": 100, "readings": 19, "crashes": 72, "slid": 13, "seconds": 21.7821, "peak": 26.3806, "worst_peak": 78.9534, "force_error": 0.275319, "slide_error": 0, "tilt": 0.731333},
+  {"cant": 20, "push": 5.17113, "power": 1.0978, "flights": 100, "readings": 67, "crashes": 31, "slid": 61, "seconds": 19.7804, "peak": 16.3326, "worst_peak": 62.3293, "force_error": 0.222323, "slide_error": 0, "tilt": 1.06723},
+  {"cant": 24, "push": 6.3319, "power": 1.14526, "flights": 100, "readings": 86, "crashes": 10, "slid": 83, "seconds": 15.9579, "peak": 11.3725, "worst_peak": 41.4274, "force_error": 0.193128, "slide_error": 0, "tilt": 1.18143},
+  {"cant": 28, "push": 7.57059, "power": 1.20531, "flights": 100, "readings": 87, "crashes": 3, "slid": 86, "seconds": 14.1124, "peak": 9.79121, "worst_peak": 28.011, "force_error": 0.197207, "slide_error": 0, "tilt": 1.22026},
+  {"cant": 32, "push": 8.9088, "power": 1.28047, "flights": 100, "readings": 89, "crashes": 3, "slid": 88, "seconds": 13.1261, "peak": 9.29439, "worst_peak": 18.9936, "force_error": 0.191138, "slide_error": 0, "tilt": 1.24063},
+  {"cant": 36, "push": 10.3737, "power": 1.37424, "flights": 100, "readings": 88, "crashes": 1, "slid": 87, "seconds": 13.6318, "peak": 9.30735, "worst_peak": 19.9118, "force_error": 0.191797, "slide_error": 0, "tilt": 1.25134},
+  {"cant": 40, "push": 12.0002, "power": 1.49149, "flights": 100, "readings": 90, "crashes": 2, "slid": 88, "seconds": 14.3322, "peak": 9.91426, "worst_peak": 31.3734, "force_error": 0.197546, "slide_error": 0, "tilt": 1.25743},
+  {"cant": 45, "push": 11.6388, "power": 1.68179, "flights": 100, "readings": 65, "crashes": 8, "slid": 62, "seconds": 20.9147, "peak": 12.7748, "worst_peak": 53.5401, "force_error": 0.239139, "slide_error": 0, "tilt": 1.38567}
+]
