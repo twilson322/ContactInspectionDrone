@@ -1,5 +1,6 @@
 """Helpers for export_web_data.py: filling the text templates with numbers and writing
 the project page's data, its entry in the site registry and README.md."""
+
 import json
 import math
 import re
@@ -19,17 +20,27 @@ def require(condition, message):
 
 
 def test_summary():
-    lines = [line for name in ("engine",) for line in Path(f"results/tests_{name}.txt").read_text().splitlines() if re.search(r"\b(PASS|FAIL)\b", line)]
+    lines = [
+        line
+        for name in ("engine",)
+        for line in Path(f"results/tests_{name}.txt").read_text().splitlines()
+        if re.search(r"\b(PASS|FAIL)\b", line)
+    ]
     failed = [line for line in lines if "FAIL" in line]
     require(not failed, "tests failed, fix them before exporting:\n" + "\n".join(failed))
-    seconds = sum(float(m.group(1)) for line in lines for m in [re.search(r"\(([\d.]+) s\)", line)] if m)
+    seconds = sum(
+        float(m.group(1)) for line in lines for m in [re.search(r"\(([\d.]+) s\)", line)] if m
+    )
     return {"testCount": str(len(lines)), "testSeconds": f"{10 * math.ceil(seconds / 10):.0f}"}
 
 
 def fill(value, numbers):
     if isinstance(value, str):
         missing = set(re.findall(r"{(\w+)}", value)) - numbers.keys()
-        require(not missing, f"template uses numbers the exporter does not compute: {', '.join(sorted(missing))}")
+        require(
+            not missing,
+            f"template uses numbers the exporter does not compute: {', '.join(sorted(missing))}",
+        )
         return value.format(**numbers)
     if isinstance(value, list):
         return [fill(v, numbers) for v in value]
@@ -46,7 +57,9 @@ def write(slug, site_folder, registry_path, numbers, charts, extra):
     content = fill(template, numbers)
     target = Path(site_folder) / "data" / "project.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps({"content": content, **extra}, separators=(",", ":"), ensure_ascii=False) + "\n")
+    target.write_text(
+        json.dumps({"content": content, **extra}, separators=(",", ":"), ensure_ascii=False) + "\n"
+    )
 
     registry = json.loads(Path(registry_path).read_text())
     entry = next((project for project in registry["projects"] if project["slug"] == slug), None)

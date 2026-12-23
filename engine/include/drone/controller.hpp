@@ -7,23 +7,29 @@ namespace drone {
 
 enum class Phase { kTravel, kApproach, kPress, kSlide, kRetreat, kDone };
 
-// One place to measure, given on the wall as the drawings show it. With a slide, the probe is then dragged on.
-struct Task { double along = 0, up = 0; double slide_along = 0, slide_up = 0; };
+// One place to measure, given on the wall as the drawings show it. With a slide, the probe is then
+// dragged on.
+struct Task {
+  double along = 0, up = 0;
+  double slide_along = 0, slide_up = 0;
+};
 
 struct Sensed {
   Vec3 probe_force = Vec3::Zero();  // N, body axes, on the drone
   Eigen::VectorXd rotor_speed;      // rad/s
 };
 
-// Flies to a place, presses the probe on the wall until the force has been steady for long enough, slides if asked
-// and backs away. It sees the world only through the estimator, the force sensor, the range beams and rotor speeds.
+// Flies to a place, presses the probe on the wall until the force has been steady for long enough,
+// slides if asked and backs away. It sees the world only through the estimator, the force sensor,
+// the range beams and rotor speeds.
 class Controller {
  public:
-  Controller(const Parameters& p, const Wall& drawing);
+  Controller(const Parameters& parameters, const Wall& drawing);
 
   void start(const Task& task, const Motion& now);
   void look(const std::array<double, 4>& ranges, const Motion& now);  // range beams, m
-  Eigen::VectorXd step(const Motion& now, const Vec3& specific_force, const Sensed& sensed, double dt);  // rotor speeds
+  Eigen::VectorXd step(const Motion& now, const Vec3& specific_force, const Sensed& sensed,
+                       double dt);  // rotor speeds
 
   Phase phase() const { return phase_; }
   bool hasReading() const { return reading_; }
@@ -42,7 +48,7 @@ class Controller {
   void enter(Phase phase);
   double pressCommand(double measured, double speed_into_wall, double dt);
 
-  Parameters p_;
+  Parameters parameters_;
   Wall drawing_;
   RotorMap map_;
   Task task_;

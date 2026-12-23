@@ -5,12 +5,16 @@
 namespace drone {
 
 double Wall::distance(const Vec3& point) const {
-  if (pipe_radius > 0) return std::hypot(point.x() - pipe_radius, point.z()) - pipe_radius;
+  if (pipe_radius > 0) {
+    return std::hypot(point.x() - pipe_radius, point.z()) - pipe_radius;
+  }
   return -(point.x() * std::cos(lean) + point.z() * std::sin(lean));
 }
 
 Vec3 Wall::normal(const Vec3& point) const {
-  if (pipe_radius > 0) return Vec3(point.x() - pipe_radius, 0, point.z()).normalized();
+  if (pipe_radius > 0) {
+    return Vec3(point.x() - pipe_radius, 0, point.z()).normalized();
+  }
   return Vec3(-std::cos(lean), 0, -std::sin(lean));
 }
 
@@ -26,9 +30,15 @@ namespace {
 constexpr double kLongScale = 60, kVerticalScale = 10;  // m, turbulence lengths near 10 m height
 }
 
-Wind::Wind(const Parameters& p, unsigned seed)
-    : mean_(p.mean_wind * std::sin(p.wind_direction), p.mean_wind * std::cos(p.wind_direction), 0), speed_(std::max(p.mean_wind, 1.0)), gust_(p.gust), random_(seed) {
-  for (int i = 0; i < 4000; ++i) step(0.05);  // start in the middle of the turbulence
+Wind::Wind(const Parameters& parameters, unsigned seed)
+    : mean_(parameters.mean_wind * std::sin(parameters.wind_direction),
+            parameters.mean_wind * std::cos(parameters.wind_direction), 0),
+      speed_(std::max(parameters.mean_wind, 1.0)),
+      gust_(parameters.gust),
+      random_(seed) {
+  for (int i = 0; i < 4000; ++i) {
+    step(0.05);  // start in the middle of the turbulence
+  }
 }
 
 Vec3 Wind::step(double dt) {
@@ -48,16 +58,24 @@ Vec3 Wind::step(double dt) {
   return mean_ + s[0] * ahead + across * Vec3::UnitZ().cross(ahead) + vertical * Vec3::UnitZ();
 }
 
-ContactForce ProbePad::step(const Parameters& p, const Wall& wall, const Vec3& position, const Mat3& attitude, const Vec3& velocity, const Vec3& spin, double dt) {
-  const double stiffness = p.probe_stiffness * p.wall_stiffness / (p.probe_stiffness + p.wall_stiffness) / 4;
-  const double damping = p.probe_damping / 4;
+ContactForce ProbePad::step(const Parameters& parameters, const Wall& wall, const Vec3& position,
+                            const Mat3& attitude, const Vec3& velocity, const Vec3& spin,
+                            double dt) {
+  const double stiffness = parameters.probe_stiffness * parameters.wall_stiffness /
+                           (parameters.probe_stiffness + parameters.wall_stiffness) / 4;
+  const double damping = parameters.probe_damping / 4;
   ContactForce out;
-  const Vec3 facing = -wall.normal(position + attitude * p.tip);
-  const Mat3 pad = p.tilted_rotors ? attitude : Mat3(Eigen::Quaterniond::FromTwoVectors(attitude.col(0), facing) * attitude);
+  const Vec3 facing = -wall.normal(position + attitude * parameters.tip);
+  const Mat3 pad =
+      parameters.tilted_rotors
+          ? attitude
+          : Mat3(Eigen::Quaterniond::FromTwoVectors(attitude.col(0), facing) * attitude);
   for (int i = 0; i < 4; ++i) {
     const double angle = kPi / 4 + i * kPi / 2;
-    const Vec3 arm = attitude * p.tip + pad * (p.pad_radius * Vec3(0, std::cos(angle), std::sin(angle)));
-    const Vec3 point = position + arm, moving = velocity + spin.cross(arm);
+    const Vec3 arm = attitude * parameters.tip +
+                     pad * (parameters.pad_radius * Vec3(0, std::cos(angle), std::sin(angle)));
+    const Vec3 point = position + arm;
+    const Vec3 moving = velocity + spin.cross(arm);
     const double depth = -wall.distance(point);
     Vec3& stretch = stretch_[size_t(i)];
     if (depth <= 0) {
@@ -70,7 +88,7 @@ ContactForce ProbePad::step(const Parameters& p, const Wall& wall, const Vec3& p
     stretch += dt * sliding;
     stretch -= stretch.dot(out_of_wall) * out_of_wall;
     Vec3 grip = -0.5 * stiffness * stretch - 0.5 * damping * sliding;
-    if (const double limit = p.friction * press; grip.norm() > limit) {
+    if (const double limit = parameters.friction * press; grip.norm() > limit) {
       grip *= limit / grip.norm();
       stretch = -(grip + 0.5 * damping * sliding) / (0.5 * stiffness);
     }

@@ -8,22 +8,31 @@ namespace drone {
 
 // What the wall felt, as opposed to what the drone measured.
 struct Truth {
-  double force = 0, tilt = 0;             // N, and rad between probe and wall
-  double peak = 0;                        // N, largest force so far
-  double window = 0;                      // s, how long the force has stayed inside the tolerance
-  bool reading = false;                   // the last reading was good by these numbers too
-  double slide_error = 0, slide_path = 0; // rms force error, N, and rms distance from the line, m, while sliding
-  double slide_low = 0, slide_high = 0;   // N
+  double force = 0, tilt = 0;  // N, and rad between probe and wall
+  double peak = 0;             // N, largest force so far
+  double window = 0;           // s, how long the force has stayed inside the tolerance
+  bool reading = false;        // the last reading was good by these numbers too
+  double slide_error = 0,
+         slide_path = 0;  // rms force error, N, and rms distance from the line, m, while sliding
+  double slide_low = 0, slide_high = 0;  // N
 };
 
 class Simulation {
  public:
-  Simulation(const Parameters& p, const Wall& wall, unsigned seed, const Vec3& start = Vec3(-1.6, 0, 0));
+  Simulation(const Parameters& parameters, const Wall& wall, unsigned seed,
+             const Vec3& start = Vec3(-1.6, 0, 0));
   Simulation(const Simulation&) = delete;
 
-  void start(const Task& task) { controller_.start(task, estimator_.motion()); truth_ = {}; slide_samples_ = 0; }
+  void start(const Task& task) {
+    controller_.start(task, estimator_.motion());
+    truth_ = {};
+    slide_samples_ = 0;
+  }
   void step();  // one control period
-  void shove(const Vec3& force, double seconds) { shove_ = force, shove_left_ = seconds; }
+  void shove(const Vec3& force, double seconds) {
+    shove_ = force;
+    shove_left_ = seconds;
+  }
   void setWind(double mean, double gust);
 
   double time() const { return time_; }
@@ -33,7 +42,7 @@ class Simulation {
   const Controller& controller() const { return controller_; }
   const Estimator& estimator() const { return estimator_; }
   const Eigen::VectorXd& rotorSpeed() const { return rotor_; }
-  const Parameters& parameters() const { return p_; }
+  const Parameters& parameters() const { return parameters_; }
   double measuredForce() const { return measured_force_.dot(-Vec3::UnitX()); }
   bool crashed() const;
 
@@ -43,7 +52,7 @@ class Simulation {
   Vec3 noise(double size);
   std::array<double, 4> rangeBeams();
 
-  Parameters p_;
+  Parameters parameters_;
   Wall wall_;
   std::mt19937 random_;
   std::normal_distribution<double> normal_;
@@ -52,7 +61,8 @@ class Simulation {
   RotorMap true_map_;
   Motion state_;
   Eigen::VectorXd rotor_, command_;
-  Vec3 acceleration_ = Vec3(0, 0, 0), wind_now_ = Vec3::Zero(), gyro_bias_, accel_bias_, force_bias_, measured_force_ = Vec3::Zero();
+  Vec3 acceleration_ = Vec3(0, 0, 0), wind_now_ = Vec3::Zero(), gyro_bias_, accel_bias_,
+       force_bias_, measured_force_ = Vec3::Zero();
   ContactForce contact_;
   Estimator estimator_;
   Controller controller_;
