@@ -128,13 +128,13 @@
  ],
  "log": [
   {
-   "title": "The First Design Could Not Push",
+   "title": "The First Design Could Not Push Hard Enough",
    "symptom": "The push stopped at about 6 N and the drone rocked from side to side.",
    "cause": "I had copied the 20° tilt from other drones without checking it. At 20° the rotors can push only {pushTwenty} N.",
    "fix": "I calculated the possible push first and then chose {cant}°."
   },
   {
-   "title": "The Best Settings Were Fragile",
+   "title": "The Best Settings Failed with a Late Signal",
    "symptom": "My first settings worked in nearly every flight. When the force signal came 20 ms late, none worked.",
    "cause": "I had only practiced with a perfect sensor, so the computer picked settings that needed one.",
    "fix": "All practice flights now have a delay. The drone handles {latencyHeld} ms."
