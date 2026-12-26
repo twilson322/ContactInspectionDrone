@@ -1,189 +1,189 @@
 {
- "summary": "A simulated drone that presses a sensor against a steel wall in the wind and gets a good reading in {sixTilted} of {flights} flights.",
- "coverAlt": "A six-rotor drone with a lime and plum body pressing its probe against a steel wall, on dark plum",
- "dek": "Steel tanks and bridges can rust from the inside, where nobody sees it. A sensor pressed against the outside can measure how much steel is left. I simulated a drone that does this in the wind. Its six rotors are tilted, so it can push sideways without leaning over.",
- "figures": [
-  {
-   "value": "{sixTilted} of {flights}",
-   "label": "flights with a good reading in a 6 m/s wind. A normal four-rotor drone gets {sixQuad}"
-  },
-  {
-   "value": "{slideError} N",
-   "label": "typical error in its push while it slides the sensor along the wall. That is about the weight of two sheets of paper"
-  },
-  {
-   "value": "{latencyHeld} ms",
-   "label": "delay in the force sensor that it can still handle"
-  },
-  {
-   "value": "{power}%",
-   "label": "more power needed to hover. That is the price of being able to push sideways"
-  }
- ],
- "story": [
-  {
-   "heading": "The Problem",
-   "text": "A normal drone moves sideways by leaning. To push on a wall it has to lean into it, and every gust of wind changes how far. The sensor slips and the reading fails."
-  },
-  {
-   "heading": "Tilted Rotors",
-   "text": "If the six rotors are tilted in different directions, some of their push always points sideways. The drone can then press on a wall while it stays level."
-  },
-  {
-   "heading": "Pressing Gently",
-   "text": "In the air, the drone controls where it is. Once it touches the wall, it controls how hard it pushes. A sensor behind the tip measures the push, and a spring softens the contact."
-  },
-  {
-   "heading": "Feeling the Wind",
-   "text": "The drone knows how hard its own rotors push. If it moves in a way they do not explain, that must be the wind. It then pushes back by the same amount."
-  },
-  {
-   "heading": "Words to Know",
-   "text": "A newton (N) is about the weight of a small apple. The drone presses with {force} N. Thrust is the push of a rotor. Drag is the push of the air."
-  }
- ],
- "section": [
-  "Six rotors, each tilted by {cant}°, and a sensor on a spring that reaches past the propellers."
- ],
- "sectionLabels": [
-  [
-   "cover",
-   "Cover"
+  "summary": "A simulated drone that presses a sensor against a steel wall to measure its thickness, and gets a good reading in {sixTilted} of {flights} windy flights.",
+  "coverAlt": "A six-rotor drone with a lime and plum body pressing its probe against a steel wall, on dark plum",
+  "dek": "Steel tanks and bridges can rust from the inside, where nobody sees it. A sensor pressed against the outside can measure how much steel is left. I simulated a drone that does this in the wind. Its six rotors are tilted, so it can push sideways without leaning over.",
+  "figures": [
+    {
+      "value": "{sixTilted} of {flights}",
+      "label": "flights with a good reading in a 6 m/s wind. A normal four-rotor drone gets {sixQuad}"
+    },
+    {
+      "value": "{slideError} N",
+      "label": "typical error in its contact force while it slides the sensor along the wall. That is about the weight of two sheets of paper"
+    },
+    {
+      "value": "{latencyHeld} ms",
+      "label": "delay in the force sensor that it can still handle"
+    },
+    {
+      "value": "{power}%",
+      "label": "more power needed to hover. That is the price of being able to push sideways"
+    }
   ],
-  [
-   "computer",
-   "Flight computer"
+  "story": [
+    {
+      "heading": "The Problem",
+      "text": "A normal drone moves sideways by leaning. To push on a wall it has to lean into it, and every gust of wind changes how far. The sensor slips and the reading fails."
+    },
+    {
+      "heading": "Tilted Rotors",
+      "text": "If the six rotors are tilted in different directions, some of their push always points sideways. The drone can then press on a wall while it stays level."
+    },
+    {
+      "heading": "Controlling the Contact Force",
+      "text": "In the air, the drone controls its position. Once it touches the wall, it controls how hard it pushes. A sensor behind the tip measures the force, and a spring softens the contact."
+    },
+    {
+      "heading": "Estimating the Wind",
+      "text": "The drone knows how much force its own rotors produce. If it moves in a way that does not match, the difference must come from the wind. It then pushes back by the same amount. This is called a disturbance observer."
+    },
+    {
+      "heading": "Words to Know",
+      "text": "A newton (N) is about the weight of a small apple. The drone presses with {force} N. Thrust is the push of a rotor. Drag is the push of the air."
+    }
   ],
-  [
-   "frame",
-   "Frame"
+  "section": [
+    "Six rotors, each tilted by {cant}°, and a sensor on a spring that reaches past the propellers."
   ],
-  [
-   "battery",
-   "Battery"
+  "sectionLabels": [
+    [
+      "cover",
+      "Cover"
+    ],
+    [
+      "computer",
+      "Flight computer"
+    ],
+    [
+      "frame",
+      "Frame"
+    ],
+    [
+      "battery",
+      "Battery"
+    ],
+    [
+      "rotors",
+      "Rotors, tilted in alternating directions"
+    ],
+    [
+      "sensor",
+      "Force sensor"
+    ],
+    [
+      "probe",
+      "Ultrasonic probe on a spring"
+    ]
   ],
-  [
-   "rotors",
-   "Rotors, tilted in alternating directions"
+  "results": [
+    {
+      "heading": "It Works in Wind That Stops a Normal Drone",
+      "chart": "@wind",
+      "text": [
+        "Each point is {flights} flights. At 8 m/s of wind, the tilted drone gets {eightTilted} good readings and the normal one {eightQuad}. At 12 m/s neither works."
+      ]
+    },
+    {
+      "heading": "One Flight in Strong Wind",
+      "chart": "@flight",
+      "text": [
+        "The drone touches the wall, holds {force} N for two seconds and then slides the sensor one meter along the wall. The wind gusts up to {flightGust}, and the push stays almost constant."
+      ]
+    },
+    {
+      "heading": "How Much Tilt Is Best",
+      "chart": "@cant",
+      "text": [
+        "With too little tilt it cannot push hard enough. With too much, the rotors have nothing left for steering. I chose {cant}°. Anything from 24° to 40° works about as well."
+      ]
+    },
+    {
+      "heading": "The Wall Should Be Almost Upright",
+      "chart": "@lean",
+      "text": [
+        "If the wall leans by about 5° either way, the drone still works. At 10° it fails. It either cannot push hard enough, or it cannot hold itself back and falls into the wall."
+      ]
+    },
+    {
+      "heading": "It Can Handle a Delayed Sensor",
+      "chart": "@loop",
+      "text": [
+        "The force signal may arrive {latencyHeld} ms late and the drone still works, as long as it corrects itself 250 times a second. At 20 times a second it fails much sooner."
+      ]
+    },
+    {
+      "heading": "Estimating the Wind Matters Most",
+      "chart": "@parts",
+      "text": [
+        "I switched off one part of the controller at a time. Without the wind estimate, the drone gets no good readings at all."
+      ]
+    },
+    {
+      "heading": "A Spring Softens the Landing",
+      "chart": "@approach",
+      "text": [
+        "Without a spring the sensor hits the wall with {peakStiff} N. With it, only {peakSoft} N."
+      ]
+    }
   ],
-  [
-   "sensor",
-   "Force sensor"
+  "log": [
+    {
+      "title": "The First Design Could Not Push Hard Enough",
+      "symptom": "The push stopped at about 6 N and the drone rocked from side to side.",
+      "cause": "I had copied the 20° tilt from other drones without checking it. At 20° the rotors can push with only {pushTwenty} N.",
+      "fix": "I calculated the possible force first and then chose {cant}°."
+    },
+    {
+      "title": "The Best Settings Failed With a Delayed Signal",
+      "symptom": "My first settings worked in nearly every flight. When the force signal came 20 ms late, none worked.",
+      "cause": "I had tuned the controller with an ideal sensor, so it ended up with settings that needed one.",
+      "fix": "All tuning flights now include a delay. The drone handles {latencyHeld} ms."
+    },
+    {
+      "title": "The Normal Drone Kept Crashing",
+      "symptom": "It crashed in a quarter of its flights, even without wind.",
+      "cause": "It can swing around the tip of its sensor. My controller did not notice the swing.",
+      "fix": "It now does. The normal drone stopped crashing in calm air, which made the comparison fair."
+    },
+    {
+      "title": "It Flew Back into the Wall",
+      "symptom": "After a shove, it came back and hit the wall far too hard.",
+      "cause": "It only knew that it should close in, and it assumed the wall was right in front of it.",
+      "fix": "If it is more than 3 cm away, it now backs up and starts over."
+    }
   ],
-  [
-   "probe",
-   "Ultrasonic probe on a spring"
-  ]
- ],
- "results": [
-  {
-   "heading": "It Works in Wind That Stops a Normal Drone",
-   "chart": "@wind",
-   "text": [
-    "Each point is {flights} flights. At 8 m/s of wind, the tilted drone gets {eightTilted} good readings and the normal one {eightQuad}. At 12 m/s neither works."
-   ]
-  },
-  {
-   "heading": "One Flight in Strong Wind",
-   "chart": "@flight",
-   "text": [
-    "The drone touches the wall, holds {force} N for two seconds and then slides the sensor one meter along the wall. The wind gusts up to {flightGust}, and the push stays almost constant."
-   ]
-  },
-  {
-   "heading": "How Much Tilt Is Best",
-   "chart": "@cant",
-   "text": [
-    "With too little tilt it cannot push hard enough. With too much, the rotors have nothing left for steering. I chose {cant}°. Anything from 24° to 40° works about as well."
-   ]
-  },
-  {
-   "heading": "The Wall Should Be Almost Upright",
-   "chart": "@lean",
-   "text": [
-    "If the wall leans by about 5° either way, the drone still works. At 10° it fails. It either cannot push hard enough, or it cannot hold itself back and falls into the wall."
-   ]
-  },
-  {
-   "heading": "It Can Handle a Slow Sensor",
-   "chart": "@loop",
-   "text": [
-    "The force signal may arrive {latencyHeld} ms late and the drone still works, as long as it corrects itself 250 times a second. At 20 times a second it fails much sooner."
-   ]
-  },
-  {
-   "heading": "Feeling the Wind Is the Key",
-   "chart": "@parts",
-   "text": [
-    "I switched off one part of the controller at a time. Without its estimate of the wind, the drone gets no good readings at all."
-   ]
-  },
-  {
-   "heading": "A Spring Softens the Landing",
-   "chart": "@approach",
-   "text": [
-    "Without a spring the sensor hits the wall with {peakStiff} N. With it, only {peakSoft} N."
-   ]
-  }
- ],
- "log": [
-  {
-   "title": "The First Design Could Not Push Hard Enough",
-   "symptom": "The push stopped at about 6 N and the drone rocked from side to side.",
-   "cause": "I had copied the 20° tilt from other drones without checking it. At 20° the rotors can push only {pushTwenty} N.",
-   "fix": "I calculated the possible push first and then chose {cant}°."
-  },
-  {
-   "title": "The Best Settings Failed with a Late Signal",
-   "symptom": "My first settings worked in nearly every flight. When the force signal came 20 ms late, none worked.",
-   "cause": "I had only practiced with a perfect sensor, so the computer picked settings that needed one.",
-   "fix": "All practice flights now have a delay. The drone handles {latencyHeld} ms."
-  },
-  {
-   "title": "The Normal Drone Kept Crashing",
-   "symptom": "It crashed in a quarter of its flights, even without wind.",
-   "cause": "It can swing around the tip of its sensor. My controller did not notice the swing.",
-   "fix": "It now does. The normal drone stopped crashing in calm air, which made the comparison fair."
-  },
-  {
-   "title": "It Flew Back into the Wall",
-   "symptom": "After a shove, it came back and hit the wall far too hard.",
-   "cause": "It only knew that it should close in, and it assumed the wall was right in front of it.",
-   "fix": "If it is more than 3 cm away, it now backs up and starts over."
-  }
- ],
- "testIntro": "{testCount} automated checks run in under {testSeconds} s. These are the main ones.",
- "tests": [
-  "Tilted rotors can push and turn the drone in every direction. Four upright ones cannot.",
-  "No random try finds a better way to share the work between the rotors.",
-  "The push limit worked out on paper matches the simulation.",
-  "A pressed spring pushes back with the right force.",
-  "The simulated wind is as strong as it was set to be.",
-  "The drone knows its position to within a centimeter.",
-  "After a shove off the wall, it comes back gently and still gets its reading.",
-  "The same start always gives the same flight."
- ],
- "notes": [
-  {
-   "heading": "Where the Numbers Come From",
-   "text": "A script reads every number on this page from saved simulation results. The drone's weight and sensors are typical values, not a product."
-  },
-  {
-   "heading": "What Is Left Out",
-   "text": "The rotors do not blow on each other, and the frame does not bend. The steel is clean and flat. The simulation checks the push, not the sound wave that measures the steel."
-  },
-  {
-   "heading": "A Fair Comparison",
-   "text": "Both drones have the same weight, thrust and sensors. A computer tuned each of them with the same {tuningTried} tries."
-  },
-  {
-   "heading": "References",
-   "text": "Rajappa and others (2015), Modeling, Control and Design Optimization for a Hexarotor with Tilted Propellers. Lee, Leok and McClamroch (2010), Geometric Tracking Control of a Quadrotor."
-  }
- ],
- "run": "cmake -S engine -B build\ncmake --build build\n./build/drone_tests\n./build/fly --wind 6 --slide 1          # one flight\n./build/fly --wind 8 --seeds 100 --quad # the quadrotor\n./build/study                           # every study, about half an hour, or name one\n\n# Then, for this page's data\npython3 tools/export_web_data.py <site page folder> <site projects.json>",
- "huntIntro": "Somewhere on this wall the steel is thin. Find the thinnest square with {huntReadings} readings. Click a square and the drone flies there, presses for two seconds and measures.",
- "huntNote": "A reading only counts if the push stays steady for {hold} seconds. Turn up the wind, shove the drone, or switch to a normal drone and see what happens. Everything runs live in your browser, {huntPace} times faster than in life.",
- "reachIntro": "Tilting the rotors more lets the drone push harder, but hovering takes more power. Try it yourself. The colored area shows every push the drone can make while it hovers.",
- "reachNote": "If the wall leans, the drone has to tilt with it. That uses up some of its push."
+  "testIntro": "{testCount} automated checks run in under {testSeconds} s. These are the main ones.",
+  "tests": [
+    "Tilted rotors can push and turn the drone in every direction. Four upright ones cannot.",
+    "No random try finds a better way to share the work between the rotors.",
+    "The push limit worked out on paper matches the simulation.",
+    "A pressed spring pushes back with the right force.",
+    "The simulated wind is as strong as it was set to be.",
+    "The drone knows its position to within a centimeter.",
+    "After a shove off the wall, it comes back gently and still gets its reading.",
+    "The same start always gives the same flight."
+  ],
+  "notes": [
+    {
+      "heading": "Where the Numbers Come From",
+      "text": "A script reads every number on this page from saved simulation results. The drone's weight and sensors are typical values, not a product."
+    },
+    {
+      "heading": "What Is Left Out",
+      "text": "The rotors do not blow on each other, and the frame does not bend. The steel is clean and flat. The simulation checks the push, not the sound wave that measures the steel."
+    },
+    {
+      "heading": "A Fair Comparison",
+      "text": "Both drones have the same weight, thrust and sensors. A computer tuned each of them with the same {tuningTried} tries."
+    },
+    {
+      "heading": "References",
+      "text": "Rajappa and others (2015), Modeling, Control and Design Optimization for a Hexarotor with Tilted Propellers. Lee, Leok and McClamroch (2010), Geometric Tracking Control of a Quadrotor."
+    }
+  ],
+  "run": "cmake -S engine -B build\ncmake --build build\n./build/drone_tests\n./build/fly --wind 6 --slide 1          # one flight\n./build/fly --wind 8 --seeds 100 --quad # the quadrotor\n./build/study                           # every study, about half an hour, or name one\n\n# Then, for this page's data\npython3 tools/export_web_data.py <site page folder> <site projects.json>",
+  "huntIntro": "Somewhere on this wall the steel is thin. Find the thinnest square with {huntReadings} readings. Click a square and the drone flies there, presses for two seconds and measures.",
+  "huntNote": "A reading only counts if the push stays steady for {hold} seconds. Turn up the wind, shove the drone, or switch to a normal drone and see what happens. Everything runs live in your browser, {huntPace} times faster than in life.",
+  "reachIntro": "Tilting the rotors more lets the drone push harder, but hovering takes more power. Try it yourself. The colored area shows every push the drone can make while it hovers.",
+  "reachNote": "If the wall leans, the drone has to tilt with it. That uses up some of its push."
 }

@@ -278,7 +278,7 @@ def main(site_folder, registry_path):
         "nothing": "Nothing",
         "motors": "Quicker motors",
         "integral": "Slow correction of the force",
-        "disturbance": "Feeling the wind",
+        "disturbance": "Estimating the wind",
     }
     charts = {
         "wind": line(
