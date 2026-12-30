@@ -1,6 +1,6 @@
 {
   "summary": "A simulated drone that presses a sensor against a steel wall to measure its thickness, and gets a good reading in {sixTilted} of {flights} windy flights.",
-  "coverAlt": "A six-rotor drone with a lime and plum body pressing its probe against a steel wall, on dark plum",
+  "coverAlt": "A six-rotor drone with lime propellers and a long probe in front, on dark plum",
   "dek": "Steel tanks and bridges can rust from the inside, where nobody sees it. A sensor pressed against the outside can measure how much steel is left. I simulated a drone that does this in the wind. Its six rotors are tilted, so it can push sideways without leaning over.",
   "figures": [
     {
@@ -9,7 +9,7 @@
     },
     {
       "value": "{slideError} N",
-      "label": "typical error in its contact force while it slides the sensor along the wall. That is about the weight of two sheets of paper"
+      "label": "typical error in its contact force while it slides the sensor along the wall. That is about the weight of three sheets of paper"
     },
     {
       "value": "{latencyHeld} ms",
@@ -31,7 +31,7 @@
     },
     {
       "heading": "Controlling the Contact Force",
-      "text": "In the air, the drone controls its position. Once it touches the wall, it controls how hard it pushes. A sensor behind the tip measures the force, and a spring softens the contact."
+      "text": "In the air, the drone controls its position. Once it touches the wall, it controls how hard it pushes. A sensor behind the tip measures the force, and a spring softens the contact. A second sensor sees how fast the spring moves, so the drone can stop itself from bouncing."
     },
     {
       "heading": "Estimating the Wind",
@@ -43,24 +43,20 @@
     }
   ],
   "section": [
-    "Six rotors, each tilted by {cant}°, and a sensor on a spring that reaches past the propellers."
+    "This is the CAD model. Six rotors, each tilted by {cant}°, and a sensor on a spring that reaches past the propellers."
   ],
   "sectionLabels": [
-    [
-      "cover",
-      "Cover"
-    ],
     [
       "computer",
       "Flight computer"
     ],
     [
       "frame",
-      "Frame"
+      "Two carbon plates"
     ],
     [
       "battery",
-      "Battery"
+      "Battery, on a tail that balances the probe"
     ],
     [
       "rotors",
@@ -68,11 +64,15 @@
     ],
     [
       "sensor",
-      "Force sensor"
+      "Spring and force sensor"
+    ],
+    [
+      "board",
+      "Circuit board with four distance sensors"
     ],
     [
       "probe",
-      "Ultrasonic probe on a spring"
+      "Ultrasonic probe on a nose that slides"
     ]
   ],
   "results": [
@@ -80,7 +80,7 @@
       "heading": "It Works in Wind That Stops a Normal Drone",
       "chart": "@wind",
       "text": [
-        "Each point is {flights} flights. At 8 m/s of wind, the tilted drone gets {eightTilted} good readings and the normal one {eightQuad}. At 12 m/s neither works."
+        "Each point is {flights} flights. At 8 m/s of wind, the tilted drone gets {eightTilted} good readings and the normal one {eightQuad}. At 10 m/s it is {tenTilted} against {tenQuad}. At 12 m/s the tilted drone gets fewer than half."
       ]
     },
     {
@@ -94,44 +94,85 @@
       "heading": "How Much Tilt Is Best",
       "chart": "@cant",
       "text": [
-        "With too little tilt it cannot push hard enough. With too much, the rotors have nothing left for steering. I chose {cant}°. Anything from 24° to 40° works about as well."
+        "These flights are in 10 m/s of wind. With too little tilt the drone cannot push hard enough. From 32° on, more tilt barely helps and only costs power. I chose {cant}°, where the drone can push with {push} N."
       ]
     },
     {
-      "heading": "The Wall Should Be Almost Upright",
+      "heading": "The Wall May Lean a Little",
       "chart": "@lean",
       "text": [
-        "If the wall leans by about 5° either way, the drone still works. At 10° it fails. It either cannot push hard enough, or it cannot hold itself back and falls into the wall."
+        "The drone still works when the wall leans away from it by 15° or over it by 10°. At 15° over it most flights fail, because its push is used up. At 20° it cannot hold itself up any more."
       ]
     },
     {
       "heading": "It Can Handle a Delayed Sensor",
       "chart": "@loop",
       "text": [
-        "The force signal may arrive {latencyHeld} ms late and the drone still works, as long as it corrects itself 250 times a second. At 20 times a second it fails much sooner."
+        "The force signal may arrive {latencyHeld} ms late and the drone still works, as long as it corrects itself at least 50 times a second. At 20 times a second it often fails."
       ]
     },
     {
-      "heading": "Estimating the Wind Matters Most",
+      "heading": "No Single Part Holds It Up",
       "chart": "@parts",
       "text": [
-        "I switched off one part of the controller at a time. Without the wind estimate, the drone gets no good readings at all."
+        "I switched off one part of the controller at a time, in 10 m/s of wind. Estimating the wind helps the most. The sensor on the spring and the second try come next. More than half of the readings still work without any one of them."
+      ]
+    },
+    {
+      "heading": "It Works With Parts That Are a Little Off",
+      "chart": "@spread",
+      "text": [
+        "Bought springs, motors and batteries never match the drawing. In these flights the weight, the balance, the motors, the spring, the grip of the pads and the drag were all wrong at random. At the largest errors, the weight was off by up to 9% and the balance by up to 12 mm. The drone does not know about any of it."
       ]
     },
     {
       "heading": "A Spring Softens the Landing",
       "chart": "@approach",
       "text": [
-        "Without a spring the sensor hits the wall with {peakStiff} N. With it, only {peakSoft} N."
+        "At 0.1 m/s, a drone with a stiff spring hits the wall with {peakStiff} N and this one with {peakSoft} N. Above 0.3 m/s the nose slides in all the way and the spring stops helping. The drone slows down to {touchSpeed} cm/s for the last bit, so it touches with about 7 N."
+      ]
+    },
+    {
+      "heading": "What the Parts Have to Take",
+      "chart": "@strength",
+      "text": [
+        "I calculated the frame with the finite element method. It cuts every part into small pieces and works out the force in each. The parts have to hold with all six rotors at full thrust, and when the nose hits the wall with {hit} N. The hardest hit in wind up to 8 m/s was {hardest} N.",
+        "The printed blocks are the weakest part. A hit of about {breaking} N could break them. In 10 m/s of wind some flights do hit the wall that hard, so 8 m/s is the limit."
+      ]
+    },
+    {
+      "heading": "How Long It Can Fly",
+      "chart": "@power",
+      "text": [
+        "I worked this out from the motor maker's test table and the weight of the CAD model. The drone uses 80% of the battery."
+      ]
+    },
+    {
+      "heading": "How Much the Motors Shake It",
+      "chart": "@shaking",
+      "text": [
+        "No propeller is fully in balance, so it shakes the frame. The chart shows how much of that reaches the flight computer. Flight computers can usually take up to 30 m/s². The drone hovers at {hoverRpm} turns a minute."
       ]
     }
   ],
   "log": [
     {
+      "title": "It Bounced Off the Wall",
+      "symptom": "When I put the spring from the CAD model into the simulation, the drone bounced off the wall again and again and never got a reading.",
+      "cause": "My first simulation had a damper next to the spring. The CAD model has none.",
+      "fix": "The drone now creeps the last bit to the wall. A sensor sees how fast the nose slides in, and the drone pushes against that movement."
+    },
+    {
+      "title": "Thicker Arms Made It Worse",
+      "symptom": "I wanted stiffer arms and tried 20 mm tubes in place of 16 mm. In the calculation, the motors shook {thickTimes} times as much while hovering.",
+      "cause": "Every arm has a speed at which it swings by itself. The thicker arms swing at the same speed at which the propellers turn.",
+      "fix": "I kept the thin arms and made the battery's tail and the probe's tube stiffer. The slowest swing of the frame went from {hertzOld} to {hertzNow} times a second."
+    },
+    {
       "title": "The First Design Could Not Push Hard Enough",
       "symptom": "The push stopped at about 6 N and the drone rocked from side to side.",
       "cause": "I had copied the 20° tilt from other drones without checking it. At 20° the rotors can push with only {pushTwenty} N.",
-      "fix": "I calculated the possible force first and then chose {cant}°."
+      "fix": "I calculated the possible force first and then chose more tilt."
     },
     {
       "title": "The Best Settings Failed With a Delayed Signal",
@@ -146,10 +187,16 @@
       "fix": "It now does. The normal drone stopped crashing in calm air, which made the comparison fair."
     },
     {
+      "title": "The Normal Drone Slid Down the Wall",
+      "symptom": "It pressed with the right force, but it ended up half a meter below its spot.",
+      "cause": "The force sensor cannot feel the grip of the rubber pads. The controller took the grip for wind that lifts the drone, and gave less thrust.",
+      "fix": "Both drones now learn the wind along the wall much more slowly while they touch it. A reading only counts within 5 cm of its spot."
+    },
+    {
       "title": "It Flew Back into the Wall",
       "symptom": "After a shove, it came back and hit the wall far too hard.",
       "cause": "It only knew that it should close in, and it assumed the wall was right in front of it.",
-      "fix": "If it is more than 3 cm away, it now backs up and starts over."
+      "fix": "If it is more than 3 cm away, it now backs up and starts over. After three failed tries it flies back."
     }
   ],
   "testIntro": "{testCount} automated checks run in under {testSeconds} s. These are the main ones.",
@@ -157,7 +204,8 @@
     "Tilted rotors can push and turn the drone in every direction. Four upright ones cannot.",
     "No random try finds a better way to share the work between the rotors.",
     "The push limit worked out on paper matches the simulation.",
-    "A pressed spring pushes back with the right force.",
+    "A light push does not move the nose. A harder one moves it as the spring and the pads say.",
+    "The power of the motors matches the maker's table.",
     "The simulated wind is as strong as it was set to be.",
     "The drone knows its position to within a centimeter.",
     "After a shove off the wall, it comes back gently and still gets its reading.",
@@ -166,11 +214,11 @@
   "notes": [
     {
       "heading": "Where the Numbers Come From",
-      "text": "A script reads every number on this page from saved simulation results. The drone's weight and sensors are typical values, not a product."
+      "text": "A script reads every number on this page from saved results. The weight, balance, size and spring come from the CAD model. The thrust and power of the motors come from the maker's test table. Wires and radio are not in the CAD model, so the simulated drone is 4% heavier than it."
     },
     {
       "heading": "What Is Left Out",
-      "text": "The rotors do not blow on each other, and the frame does not bend. The steel is clean and flat. The simulation checks the push, not the sound wave that measures the steel."
+      "text": "The rotors do not blow on each other. The frame does not bend while it flies, I only calculated how it bends. The motors are assumed to be balanced as well as usual ones. The steel is clean and flat. The simulation checks the push, not the sound wave that measures the steel."
     },
     {
       "heading": "A Fair Comparison",

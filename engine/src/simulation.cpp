@@ -7,8 +7,7 @@ namespace drone {
 namespace {
 constexpr double kAirDensity = 1.2;
 constexpr double kPropellerEdge = 0.37;  // m, from the center to the outer edge of the propellers
-constexpr double kBeamStart = 0.2, kBeamOffset = 0.08;  // m
-constexpr double kWindPeriod = 0.01;                    // s
+constexpr double kWindPeriod = 0.01;     // s
 }  // namespace
 
 Simulation::Simulation(const Parameters& parameters, const Wall& wall, unsigned seed,
@@ -28,7 +27,10 @@ Simulation::Simulation(const Parameters& parameters, const Wall& wall, unsigned 
   state_.position = start;
   gyro_bias_ = noise(parameters.gyro_bias);
   accel_bias_ = noise(parameters.accel_bias);
-  force_bias_ = noise(parameters.force_bias);
+  force_bias_ = parameters.force_bias * normal_(random_);
+  for (double& bias : range_bias_) {
+    bias = parameters.range_bias * normal_(random_);
+  }
   const double hover =
       std::sqrt(parameters.mass * kGravity /
                 (parameters.rotors * std::cos(parameters.cant) * parameters.thrust_coefficient));
@@ -63,24 +65,33 @@ void Simulation::physics(double dt) {
   // Air cannot blow through the wall, so the part of the wind that points at it dies out nearby.
   Vec3 air = wind_now_ - wind_now_.dot(out) * out * (1 - std::tanh(std::max(gap, 0.0)));
   const Vec3 slip = state_.velocity - air;
-  Vec3 aero = -0.5 * kAirDensity * parameters_.drag_area * slip.norm() * slip -
-              parameters_.rotor_drag * (slip - slip.dot(attitude.col(2)) * attitude.col(2));
-  aero -= parameters_.wall_suction * thrust.sum() *
-          std::exp(-std::max(0.0, gap - kPropellerEdge) / parameters_.suction_reach) * out;
+  const Vec3 body_slip = attitude.transpose() * slip;
+  const Vec3 frame_drag = -0.5 * kAirDensity * parameters_.drag_coefficient * slip.norm() *
+                          parameters_.area.cwiseProduct(body_slip);
+  const Vec3 suction = parameters_.wall_suction * thrust.sum() *
+                       std::exp(-std::max(0.0, gap - kPropellerEdge) / parameters_.suction_reach) *
+                       -out;
+  const Vec3 on_rotors = attitude.transpose() * suction -
+                         parameters_.rotor_drag * Vec3(body_slip.x(), body_slip.y(), 0);
 
   contact_ = pad_.step(parameters_, wall_, state_.position, attitude, state_.velocity,
                        attitude * state_.spin, dt);
-  Vec3 force = attitude * body.head<3>() + aero + contact_.force;
+  Vec3 force = attitude * (body.head<3>() + frame_drag + on_rotors) + contact_.force;
   if (shove_left_ > 0) {
     force += shove_;
     shove_left_ -= dt;
   }
-  const Vec3 torque = body.tail<3>() +
-                      Vec3(0, 0, parameters_.pressure_center).cross(attitude.transpose() * aero) +
-                      attitude.transpose() * contact_.torque;
-  const Vec3 inertia = parameters_.inertia * (1 + parameters_.mass_error);
+  Vec3 torque = body.tail<3>() + Vec3(0, 0, parameters_.rotor_height).cross(on_rotors) +
+                attitude.transpose() * contact_.torque;
+  for (int i = 0; i < 3; ++i) {
+    torque += parameters_.area_center.col(i).cross(Vec3(frame_drag(i) * Vec3::Unit(i)));
+  }
+  // The center of mass is not quite where the controller thinks. Everything above was taken about
+  // the drawn one.
+  torque -= parameters_.center_error.cross(attitude.transpose() * force);
+  const Mat3 inertia = parameters_.inertia * (1 + parameters_.mass_error);
   const Vec3 spin_rate =
-      (torque - state_.spin.cross(inertia.cwiseProduct(state_.spin))).cwiseQuotient(inertia);
+      inertia.ldlt().solve(torque - state_.spin.cross(Vec3(inertia * state_.spin)));
 
   acceleration_ = force / mass;  // without gravity, as an accelerometer feels it
   state_.velocity += dt * (acceleration_ - Vec3(0, 0, kGravity));
@@ -92,20 +103,19 @@ void Simulation::physics(double dt) {
 }
 
 std::array<double, 4> Simulation::rangeBeams() {
-  static const std::array<Vec3, 4> offsets = {
-      Vec3(kBeamStart, kBeamOffset, 0), Vec3(kBeamStart, 0, kBeamOffset),
-      Vec3(kBeamStart, -kBeamOffset, 0), Vec3(kBeamStart, 0, -kBeamOffset)};
+  const Vec3 side = Vec3::UnitY();
+  const Vec3 above = parameters_.probe_axis.cross(side);
+  const std::array<Vec3, 4> offsets = {side, above, -side, -above};
+  const Vec3 along = state_.attitude * parameters_.probe_axis;
   std::array<double, 4> ranges;
   for (size_t i = 0; i < 4; ++i) {
-    const Vec3 from = state_.position + state_.attitude * offsets[i];
-    const Vec3 along = parameters_.tilted_rotors
-                           ? Vec3(state_.attitude.col(0))
-                           : Vec3(state_.attitude * parameters_.tip.normalized());
+    const Vec3 from = state_.position + state_.attitude * (parameters_.range_center +
+                                                           parameters_.range_arm * offsets[i]);
     double reach = 0;
     for (int k = 0; k < 30; ++k) {
       reach += wall_.distance(from + reach * along);
     }
-    ranges[i] = reach + parameters_.range_noise * normal_(random_);
+    ranges[i] = reach + range_bias_[i] + parameters_.range_noise * normal_(random_);
   }
   return ranges;
 }
@@ -122,7 +132,8 @@ void Simulation::judge(double dt) {
                     parameters_.force_tolerance * parameters_.force;
   truth_.window = good ? truth_.window + dt : 0;
   if (controller_.hasReading() && !had_reading_) {
-    truth_.reading = truth_.window >= parameters_.hold - 0.05;
+    truth_.reading = truth_.window >= parameters_.hold - 0.05 &&
+                     (tip - place_).norm() < parameters_.place_tolerance;
   }
   had_reading_ = controller_.hasReading();
   if (controller_.phase() == Phase::kSlide && controller_.slid() > 0) {
@@ -147,11 +158,12 @@ void Simulation::step() {
     }
     wind_left_ -= small;
     physics(small);
-    // The force sensor filters its signal before it is sampled.
-    const Vec3 felt =
-        state_.attitude.transpose() * contact_.force + force_bias_ +
-        noise(parameters_.force_noise *
-              std::sqrt(parameters_.physics_rate / (2 * kPi * parameters_.force_cutoff)));
+    // The load cell's signal is filtered before it is sampled.
+    const double felt =
+        contact_.spring + force_bias_ +
+        parameters_.force_noise *
+            std::sqrt(parameters_.physics_rate / (2 * kPi * parameters_.force_cutoff)) *
+            normal_(random_);
     measured_force_ +=
         (1 - std::exp(-2 * kPi * parameters_.force_cutoff * small)) * (felt - measured_force_);
   }
@@ -171,12 +183,16 @@ void Simulation::step() {
                        past_.front().attitude * rotationBy(noise(parameters_.attitude_noise)));
     controller_.look(rangeBeams(), estimator_.motion());
   }
-  force_past_.push_back(measured_force_);
+  measured_slide_ = contact_.slide + parameters_.slide_noise * normal_(random_);
+  // At its stop the nose hides any lighter push from the load cell.
+  constexpr double kLifted = 1e-4;  // m
+  force_past_.push_back({measured_slide_ > kLifted ? measured_force_ : 0.0, measured_slide_});
   while (double(force_past_.size()) > parameters_.force_latency / dt + 1.5) {
     force_past_.pop_front();
   }
   Sensed sensed;
-  sensed.probe_force = force_past_.front();
+  sensed.push = force_past_.front()[0];
+  sensed.slide = force_past_.front()[1];
   sensed.rotor_speed = rotor_;
   command_ = controller_.step(estimator_.motion(), estimator_.specificForce(), sensed, dt);
   judge(dt);

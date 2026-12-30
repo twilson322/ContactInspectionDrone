@@ -1,0 +1,10 @@
+[
+  {"size": 0, "wind": 0, "flights": 200, "readings": 200, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 7.27693, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0},
+  {"size": 0, "wind": 8, "flights": 200, "readings": 196, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 12.7941, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0},
+  {"size": 1, "wind": 0, "flights": 200, "readings": 199, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 7.36286, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0},
+  {"size": 1, "wind": 8, "flights": 200, "readings": 195, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 11.7427, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0},
+  {"size": 2, "wind": 0, "flights": 200, "readings": 198, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 7.57403, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0},
+  {"size": 2, "wind": 8, "flights": 200, "readings": 194, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 18.2972, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0},
+  {"size": 3, "wind": 0, "flights": 200, "readings": 199, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 7.77913, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0},
+  {"size": 3, "wind": 8, "flights": 200, "readings": 194, "crashes": 0, "slid": 0, "seconds": 0, "peak": 0, "worst_peak": 83.3042, "force_error": 0, "slide_error": 0, "tilt": 0, "power": 0, "current": 0}
+]

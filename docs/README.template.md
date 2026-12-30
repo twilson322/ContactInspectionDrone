@@ -6,18 +6,22 @@ The project is built in three parts:
 
 1. **Free flight**: rotor limits and allocation, state estimation from delayed and noisy sensors, and hovering while pitched.
 2. **Contact**: force control on the wall, holding it through gusts, and dragging the probe along.
-3. **Harder walls and a fair comparison**: leaning walls and pipes, the pull of the rotor wash, late force signals, and a quadrotor tuned with the same effort.
+3. **Harder walls and a fair comparison**: leaning walls and pipes, the pull of the rotor wash, late force signals, parts that are off, and a quadrotor tuned with the same effort.
 
 Project page, with the simulation running live: {siteUrl}
 
 ## Results
 
-- {sixTilted} of {flights} flights give a good reading in 6 m/s of wind, against {sixQuad} for the quadrotor. At 8 m/s it is {eightTilted} against {eightQuad}.
+- {sixTilted} of {flights} flights give a good reading in 6 m/s of wind, against {sixQuad} for the quadrotor. At 8 m/s it is {eightTilted} against {eightQuad}, and at 10 m/s {tenTilted} against {tenQuad}.
 - While the probe is dragged one meter along the wall at {slideForce} N, the force error is {slideError} N rms.
 - The controller still works with a force signal that is {latencyHeld} ms late.
 - The rotors can push {push} N while hovering level, for {power}% more hover power than upright ones.
 
 A reading counts if the true force on the wall stayed within 10% of {force} N for {hold} s.
+
+## Where the Numbers Come From
+
+Mass, inertia, center of mass, probe, spring and wind areas come from the CAD model of the drone. The thrust and power of the motors come from the maker's test table of the SunnySky X2216 with a 9 x 4.5 inch propeller on 4 cells. `results/calculations.json` holds the strength, vibration, power and flight time of the drone. Its code is in the ZIP file on the project page.
 
 ## Running It
 

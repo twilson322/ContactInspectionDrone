@@ -22,6 +22,7 @@ Eigen::VectorXd allocate(const Parameters& parameters, const RotorMap& map, cons
 double pushLimit(const Parameters& parameters, double pitch, const Vec3& direction_in_world);
 
 // Mechanical power needed to hover level, as a multiple of the same airframe with upright rotors.
+double motorPower(double thrust);  // W from the battery for one motor
 double hoverPower(const Parameters& parameters);
 
 }  // namespace drone

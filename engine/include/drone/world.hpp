@@ -35,9 +35,12 @@ class Wind {
 struct ContactForce {
   Vec3 force = Vec3::Zero(), torque = Vec3::Zero();
   double normal = 0;
+  double slide = 0;   // m, how far the nose has moved into its holder
+  double spring = 0;  // N, what the load cell carries more than at rest, plus the preload
 };  // world, about the center of mass
 
-// Probe pad on the wall: springs at four points, each with friction that sticks before it slips.
+// The probe on the wall: four rubber pads on a nose that slides against a preloaded spring. Each
+// pad has friction that sticks before it slips.
 class ProbePad {
  public:
   ContactForce step(const Parameters& parameters, const Wall& wall, const Vec3& position,
@@ -46,6 +49,7 @@ class ProbePad {
 
  private:
   std::array<Vec3, 4> stretch_{Vec3::Zero(), Vec3::Zero(), Vec3::Zero(), Vec3::Zero()};
+  double slide_ = 0;
 };
 
 }  // namespace drone

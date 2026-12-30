@@ -6,18 +6,22 @@ The project is built in three parts:
 
 1. **Free flight**: rotor limits and allocation, state estimation from delayed and noisy sensors, and hovering while pitched.
 2. **Contact**: force control on the wall, holding it through gusts, and dragging the probe along.
-3. **Harder walls and a fair comparison**: leaning walls and pipes, the pull of the rotor wash, late force signals, and a quadrotor tuned with the same effort.
+3. **Harder walls and a fair comparison**: leaning walls and pipes, the pull of the rotor wash, late force signals, parts that are off, and a quadrotor tuned with the same effort.
 
 Project page, with the simulation running live: https://whoistristanwilson.com/contact-inspection-drone/
 
 ## Results
 
-- 194 of 200 flights give a good reading in 6 m/s of wind, against 161 for the quadrotor. At 8 m/s it is 180 against 99.
-- While the probe is dragged one meter along the wall at 3 N, the force error is 0.09 N rms.
+- 200 of 200 flights give a good reading in 6 m/s of wind, against 119 for the quadrotor. At 8 m/s it is 195 against 33, and at 10 m/s 188 against 2.
+- While the probe is dragged one meter along the wall at 3 N, the force error is 0.13 N rms.
 - The controller still works with a force signal that is 80 ms late.
-- The rotors can push 8.9 N while hovering level, for 28% more hover power than upright ones.
+- The rotors can push 8.5 N while hovering level, for 37% more hover power than upright ones.
 
 A reading counts if the true force on the wall stayed within 10% of 5 N for 2 s.
+
+## Where the Numbers Come From
+
+Mass, inertia, center of mass, probe, spring and wind areas come from the CAD model of the drone. The thrust and power of the motors come from the maker's test table of the SunnySky X2216 with a 9 x 4.5 inch propeller on 4 cells. `results/calculations.json` holds the strength, vibration, power and flight time of the drone. Its code is in the ZIP file on the project page.
 
 ## Running It
 
@@ -43,5 +47,5 @@ Then `python3 tools/export_web_data.py <site page folder> <site projects.json>` 
 - `engine/src/controller.cpp`: flight and force control, and the steps of an inspection
 - `engine/src/simulation.cpp`: physics, sensors, and the judge that decides whether a reading was good
 - `engine/apps`: `fly` runs single flights, `study` the published studies, `live_web` is the page's interface
-- `tests`: 12 automated tests
+- `tests`: 13 automated tests
 - `tools`: the WebAssembly build and the page's data export

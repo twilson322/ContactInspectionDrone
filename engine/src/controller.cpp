@@ -5,14 +5,19 @@
 
 namespace drone {
 namespace {
-constexpr double kTouch = 0.8, kApart = 0.3;  // N, force that counts as contact, and as none
-constexpr double kFirstForce = 2;             // N, asked for at the first touch
-constexpr double kTouchTime = 0.02, kApartTime = 0.12;  // s
-constexpr double kNearby = 0.03;      // m, off the wall, from where it may close in again
-constexpr double kRamp = 0.5;         // s, to full force
+constexpr double kTouch = 2e-4;  // m, slide of the nose that counts as a touch
+constexpr double kTouchTime = 0.004, kApartTime = 0.15;  // s
+constexpr double kSlowDown = 1.5;   // 1/s, how the approach gets slower near the wall
+constexpr double kSlowFrom = 0.01;  // m, off the wall, from where it creeps
+constexpr double kNearby = 0.03;    // m, off the wall, from where it may close in again
+// Share of the tolerance that a reading may use, because the force sensor is a little wrong. In
+// strong wind it settles for less certainty after a while.
+constexpr double kStrict = 0.6, kLoose = 0.8, kStrictTime = 4;  // -, -, s
+constexpr double kRamp = 0.5;                                   // s, to full force
 constexpr double kNormalTime = 0.35;  // s, smoothing of the wall direction
 constexpr double kSeeWall = 1.2;      // m, range at which the beams are trusted
 constexpr double kDeepest = 0.08;     // m, how far past the drawing's wall the approach may aim
+constexpr double kSlideTime = 0.008;  // s, smoothing of the nose's speed
 constexpr double kMotorLead = 1.6;    // overdrive that makes up for part of the motor lag
 constexpr double kMostLean = 0.6;     // rad, for the drone that has to lean
 
@@ -50,7 +55,7 @@ void Controller::enter(Phase phase) {
   phase_ = phase;
   in_phase_ = steady_ = touching_ = apart_ = 0;
   if (phase == Phase::kPress) {
-    force_target_ = kFirstForce;
+    force_target_ = parameters_.first_force;
     force_integral_ = 0;
     since_force_step_ = 1e9;
   }
@@ -64,19 +69,28 @@ void Controller::start(const Task& task, const Motion& now) {
   reading_ = gave_up_ = false;
   slid_ = 0;
   contacts_lost_ = 0;
+  tries_left_ = parameters_.tries;
   tip_reference_ = now.position + now.attitude * parameters_.tip;
   tip_velocity_ = now.velocity;
   enter(Phase::kTravel);
 }
 
+void Controller::retry() {
+  gave_up_ = --tries_left_ <= 0;
+  enter(gave_up_ ? Phase::kRetreat : Phase::kTravel);
+}
+
 void Controller::look(const std::array<double, 4>& ranges, const Motion& now) {
+  gap_ = 1e9;
   const double farthest = *std::max_element(ranges.begin(), ranges.end());
   if (farthest > kSeeWall) {
     return;
   }
   // Beams left, up, right and down of the probe. Opposite pairs give the slopes, which keeps a
   // curved wall unbiased.
-  constexpr double kSpan = 0.16;
+  const double kSpan = 2 * parameters_.range_arm;
+  gap_ = (ranges[0] + ranges[1] + ranges[2] + ranges[3]) / 4 -
+         parameters_.probe_axis.dot(parameters_.tip - parameters_.range_center);
   const Vec3 across(ranges[0] - ranges[2], kSpan, 0);
   const Vec3 upward(ranges[1] - ranges[3], 0, kSpan);
   const Vec3 seen = now.attitude * upward.cross(across).normalized();
@@ -84,7 +98,9 @@ void Controller::look(const std::array<double, 4>& ranges, const Motion& now) {
   normal_ = (normal_ + share * (seen - normal_)).normalized();
 }
 
-double Controller::pressCommand(double measured, double speed_into_wall, double dt) {
+double Controller::pressCommand(double measured, double speed_into_wall, double slide, double dt) {
+  slide_speed_ += (1 - std::exp(-dt / kSlideTime)) * ((slide - slide_before_) / dt - slide_speed_);
+  slide_before_ = slide;
   since_force_step_ += dt;
   if (since_force_step_ < 1.0 / parameters_.force_rate - 1e-9) {
     return press_;
@@ -95,25 +111,38 @@ double Controller::pressCommand(double measured, double speed_into_wall, double 
   force_integral_ = limited(force_integral_ + parameters_.force_integral * missing * step,
                             0.6 * parameters_.force);
   press_ = force_target_ + parameters_.force_gain * missing + force_integral_ -
-           parameters_.contact_damping * speed_into_wall;
+           parameters_.contact_damping * speed_into_wall - parameters_.slide_damping * slide_speed_;
   return press_;
 }
 
 Eigen::VectorXd Controller::step(const Motion& now, const Vec3& specific_force,
                                  const Sensed& sensed, double dt) {
   in_phase_ += dt;
-  const Vec3 contact = now.attitude * sensed.probe_force;
+  const Vec3 on_drone = -sensed.push * parameters_.probe_axis;
+  const Vec3 contact = now.attitude * on_drone;
   const double pressing = contact.dot(normal_);
   const Vec3 tip = now.position + now.attitude * parameters_.tip;
   const bool in_contact = phase_ == Phase::kPress || phase_ == Phase::kSlide;
 
-  // Whatever pushes the drone besides its rotors, its weight and the probe is wind, suction or
-  // model error.
+  // Whatever pushes the drone besides its rotors, its weight and the probe is wind, suction, the
+  // grip of the pads or model error. The same goes for what turns it.
   const Eigen::VectorXd thrust = parameters_.thrust_coefficient * sensed.rotor_speed.cwiseAbs2();
   const Vec3 pushed =
       parameters_.mass * specific_force - now.attitude * (map_ * thrust).head<3>() - contact;
+  // The load cell cannot feel the grip of the pads. The observer would take it for wind and give
+  // way, so along the wall it learns more slowly while the probe touches.
+  const double learned = 1 - std::exp(-2 * kPi * parameters_.observer_cutoff * dt);
+  const Vec3 surprise = pushed - disturbance_;
+  const Vec3 into_wall = surprise.dot(normal_) * normal_;
   disturbance_ +=
-      (1 - std::exp(-2 * kPi * parameters_.observer_cutoff * dt)) * (pushed - disturbance_);
+      learned * (into_wall + (in_contact ? parameters_.grip_trust : 1) * (surprise - into_wall));
+
+  const Vec3 turned = parameters_.inertia * (now.spin - spin_before_) / dt +
+                      now.spin.cross(parameters_.inertia * now.spin) - (map_ * thrust).tail<3>() -
+                      parameters_.tip.cross(on_drone);
+  spin_before_ = now.spin;
+  torque_disturbance_ +=
+      (1 - std::exp(-2 * kPi * parameters_.torque_cutoff * dt)) * (turned - torque_disturbance_);
 
   // Where the probe should be, and when to move on.
   const Vec3 place = drawing_.surface(
@@ -144,34 +173,35 @@ Eigen::VectorXd Controller::step(const Motion& now, const Vec3& specific_force,
       }
       break;
     }
-    case Phase::kApproach:
-      advance_ =
-          std::min(advance_ + parameters_.approach_speed * dt, parameters_.standoff + kDeepest);
-      wanted_velocity = advance_ < parameters_.standoff + kDeepest
-                            ? Vec3(-parameters_.approach_speed * drawn_normal)
-                            : Vec3::Zero();
-      touching_ = pressing > kTouch ? touching_ + dt : 0;
+    case Phase::kApproach: {
+      const double speed = std::clamp(parameters_.touch_speed + kSlowDown * (gap_ - kSlowFrom),
+                                      std::min(parameters_.touch_speed, parameters_.approach_speed),
+                                      parameters_.approach_speed);
+      advance_ = std::min(advance_ + speed * dt, parameters_.standoff + kDeepest);
+      wanted_velocity =
+          advance_ < parameters_.standoff + kDeepest ? Vec3(-speed * drawn_normal) : Vec3::Zero();
+      touching_ = sensed.slide > kTouch ? touching_ + dt : 0;
       if (touching_ >= kTouchTime) {
         tip_reference_ = place + (tip - place).dot(drawn_normal) * drawn_normal;
         enter(Phase::kPress);
       } else if (in_phase_ > 15) {
-        gave_up_ = true;
-        enter(Phase::kRetreat);
+        retry();
       }
       break;
+    }
     case Phase::kPress: {
       force_target_ = std::min(parameters_.force, force_target_ + parameters_.force / kRamp * dt);
       const bool good = force_target_ >= parameters_.force &&
                         std::abs(pressing - parameters_.force) <
-                            0.8 * parameters_.force_tolerance * parameters_.force;
+                            (in_phase_ < kStrictTime ? kStrict : kLoose) *
+                                parameters_.force_tolerance * parameters_.force;
       steady_ = good ? steady_ + dt : 0;
       if (steady_ >= parameters_.hold) {
         reading_ = true;
         enter(task_.slide_along || task_.slide_up ? Phase::kSlide : Phase::kRetreat);
         force_target_ = parameters_.force;
       } else if (in_phase_ > parameters_.hold_limit) {
-        gave_up_ = true;
-        enter(Phase::kRetreat);
+        retry();
       }
       break;
     }
@@ -194,7 +224,7 @@ Eigen::VectorXd Controller::step(const Motion& now, const Vec3& specific_force,
     }
   }
   if (in_contact) {
-    apart_ = pressing < kApart ? apart_ + dt : 0;
+    apart_ = sensed.slide < kTouch ? apart_ + dt : 0;
     if (apart_ > kApartTime) {
       ++contacts_lost_;
       if ((tip - place).dot(drawn_normal) < kNearby) {
@@ -241,8 +271,7 @@ Eigen::VectorXd Controller::step(const Motion& now, const Vec3& specific_force,
     force -= disturbance_;
   }
   if (phase_ == Phase::kPress || phase_ == Phase::kSlide) {
-    force -= pressCommand(pressing, -now.velocity.dot(normal_), dt) * normal_;
-    force -= contact - pressing * normal_;  // friction on the probe
+    force -= pressCommand(pressing, -now.velocity.dot(normal_), sensed.slide, dt) * normal_;
   }
 
   // Attitude: chosen freely with tilted rotors, dictated by the force without them.
@@ -263,10 +292,10 @@ Eigen::VectorXd Controller::step(const Motion& now, const Vec3& specific_force,
   Wrench wrench;
   wrench.head<3>() = parameters_.tilted_rotors ? Vec3(now.attitude.transpose() * force)
                                                : Vec3(0, 0, force.dot(now.attitude.col(2)));
-  wrench.tail<3>() = parameters_.inertia.cwiseProduct(
-                         a * a * off - 2 * parameters_.damping * a * now.spin + torque_integral_) +
-                     now.spin.cross(parameters_.inertia.cwiseProduct(now.spin)) -
-                     parameters_.tip.cross(sensed.probe_force);
+  wrench.tail<3>() = parameters_.inertia *
+                         (a * a * off - 2 * parameters_.damping * a * now.spin + torque_integral_) +
+                     now.spin.cross(parameters_.inertia * now.spin) -
+                     parameters_.tip.cross(on_drone) - torque_disturbance_;
 
   const Eigen::VectorXd speeds =
       (allocate(parameters_, map_, wrench) / parameters_.thrust_coefficient).cwiseSqrt();

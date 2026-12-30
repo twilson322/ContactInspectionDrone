@@ -1,4 +1,4 @@
 [
-  {"tilted": true, "tried": 1500, "training_flights": 24, "score": 1.20367, "position_bandwidth": 1.54082, "attitude_bandwidth": 11.9953, "force_gain": 0.232447, "force_integral": 5.67106, "contact_damping": 2.88843, "observer_cutoff": 0.676802, "attitude_integral": 0.637411},
-  {"tilted": false, "tried": 1500, "training_flights": 24, "score": 1.04106, "position_bandwidth": 1.70232, "attitude_bandwidth": 17.2702, "force_gain": 0.612299, "force_integral": 0.1, "contact_damping": 1.13011, "observer_cutoff": 0.34309, "attitude_integral": 0.427316}
+  {"tilted": true, "tried": 1500, "training_flights": 24, "score": 1.19341, "position_bandwidth": 6.39578, "attitude_bandwidth": 13.8819, "force_gain": 0.0486847, "force_integral": 3.2832, "contact_damping": 22.3089, "observer_cutoff": 1.30017, "attitude_integral": 0.779871, "slide_damping": 44.2391, "torque_cutoff": 1.20657, "first_force": 2, "touch_speed": 0.0594264, "grip_trust": 0.0229113},
+  {"tilted": false, "tried": 1500, "training_flights": 24, "score": 0.424079, "position_bandwidth": 3.96188, "attitude_bandwidth": 7.20688, "force_gain": 0.01, "force_integral": 0.222248, "contact_damping": 1.63586, "observer_cutoff": 0.44967, "attitude_integral": 0.235821, "slide_damping": 62.508, "torque_cutoff": 7.36682, "first_force": 5, "touch_speed": 0.0205433, "grip_trust": 0.23657}
 ]

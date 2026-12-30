@@ -89,12 +89,27 @@ void pushLimitIsWhereAllocationFails() {
 
 void pressedProbeActsLikeItsSpring() {
   const Parameters parameters;
-  ProbePad pad;
+  const auto pressed = [&](double depth) {
+    ProbePad pad;
+    ContactForce contact;
+    for (int i = 0; i < 4000; ++i) {
+      contact = pad.step(parameters, Wall{}, Vec3(depth, 0, 0) - parameters.tip, Mat3::Identity(),
+                         Vec3::Zero(), Vec3::Zero(), 5e-4);
+    }
+    return contact;
+  };
+  // Below the preload only the rubber gives way. Above it, rubber and spring share the depth.
+  const double light = 0.8 * parameters.preload / parameters.pad_stiffness;
+  expect(std::abs(pressed(light).normal - 0.8 * parameters.preload) < 1e-6 &&
+             pressed(light).slide < 1e-9,
+         "a light push should not move the nose");
   const double depth = 0.001;
-  const double series = 1 / (1 / parameters.probe_stiffness + 1 / parameters.wall_stiffness);
-  const auto still = pad.step(parameters, Wall{}, Vec3(depth, 0, 0) - parameters.tip,
-                              Mat3::Identity(), Vec3::Zero(), Vec3::Zero(), 5e-4);
-  expect(std::abs(still.normal - series * depth) < 1e-9, "the spring force is wrong");
+  const double wanted = (depth + parameters.preload / parameters.probe_stiffness) /
+                        (1 / parameters.pad_stiffness + 1 / parameters.probe_stiffness);
+  expect(std::abs(pressed(depth).normal - wanted) < 1e-3, "the spring force is wrong");
+  expect(pressed(0.009).slide > parameters.travel - 1e-6 && pressed(0.009).normal > 100,
+         "the nose should reach its end stop");
+  ProbePad pad;
   ContactForce sliding;
   for (int i = 0; i < 2000; ++i) {
     sliding = pad.step(parameters, Wall{}, Vec3(depth, i * 5e-5, 0) - parameters.tip,
@@ -102,6 +117,15 @@ void pressedProbeActsLikeItsSpring() {
   }
   expect(std::abs(sliding.force.y() + parameters.friction * sliding.normal) < 1e-3,
          "sliding friction is not the friction share of the normal force");
+}
+
+void motorPowerMatchesTheMakersTable() {
+  // Grams of thrust and watts of the SunnySky X2216 at 14.8 V with a 9 x 4.5 inch propeller.
+  for (const auto& [grams, watts] :
+       {std::pair{300, 38.5}, {500, 74.0}, {700, 121.4}, {1000, 207.2}, {1300, 296.0}}) {
+    expect(std::abs(motorPower(grams / 1000.0 * kGravity) / watts - 1) < 0.06,
+           "the motor's power is off");
+  }
 }
 
 void gustsHaveTheirSetStrength() {
@@ -210,7 +234,9 @@ void aShoveOffTheWallDoesNotWindUp() {
 void itFindsAPipesDirection() {
   const Wall pipe{0, 0.5};
   for (const double around : {-0.08, 0.0, 0.08}) {
-    Simulation simulation(calm(), pipe, 6, 1.6 * pipe.normal(Vec3::Zero()));
+    Parameters parameters = calm();
+    parameters.range_bias = 0;
+    Simulation simulation(parameters, pipe, 6, 1.6 * pipe.normal(Vec3::Zero()));
     simulation.start({0, around});
     while (simulation.controller().phase() != Phase::kPress && simulation.time() < 30) {
       simulation.step();
@@ -254,6 +280,7 @@ int main() {
       {"allocationBeatsRandomSearch", allocationBeatsRandomSearch},
       {"pushLimitIsWhereAllocationFails", pushLimitIsWhereAllocationFails},
       {"pressedProbeActsLikeItsSpring", pressedProbeActsLikeItsSpring},
+      {"motorPowerMatchesTheMakersTable", motorPowerMatchesTheMakersTable},
       {"gustsHaveTheirSetStrength", gustsHaveTheirSetStrength},
       {"estimatorErrorsMatchTheirSize", estimatorErrorsMatchTheirSize},
       {"itHoversPitchedWithoutDrifting", itHoversPitchedWithoutDrifting},

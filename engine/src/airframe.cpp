@@ -19,8 +19,8 @@ RotorMap rotorMap(const Parameters& parameters) {
     const Vec3 radial(std::cos(angle), std::sin(angle), 0);
     const Vec3 thrust = std::cos(parameters.cant) * Vec3::UnitZ() +
                         turn * std::sin(parameters.cant) * radial.cross(Vec3::UnitZ());
-    map.col(i) << thrust,
-        (parameters.arm * radial).cross(thrust) - turn * parameters.drag_ratio * thrust;
+    map.col(i) << thrust, (parameters.arm_center + parameters.arm * radial).cross(thrust) -
+                              turn * parameters.drag_ratio * thrust;
   }
   return map;
 }
@@ -142,6 +142,11 @@ double pushLimit(const Parameters& parameters, double pitch, const Vec3& directi
     }
   }
   return (map * slope - push).norm() > 1e-6 ? low : high;
+}
+
+double motorPower(double thrust) {
+  // Fits the maker's table for 2 to 13 N within 5 percent.
+  return 8.3 * std::pow(std::max(thrust, 0.0), 1.4);
 }
 
 double hoverPower(const Parameters& parameters) {

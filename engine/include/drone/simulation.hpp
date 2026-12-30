@@ -24,6 +24,7 @@ class Simulation {
   Simulation(const Simulation&) = delete;
 
   void start(const Task& task) {
+    place_ = wall_.surface(task.along, task.up);
     controller_.start(task, estimator_.motion());
     truth_ = {};
     slide_samples_ = 0;
@@ -43,7 +44,7 @@ class Simulation {
   const Estimator& estimator() const { return estimator_; }
   const Eigen::VectorXd& rotorSpeed() const { return rotor_; }
   const Parameters& parameters() const { return parameters_; }
-  double measuredForce() const { return measured_force_.dot(-Vec3::UnitX()); }
+  double measuredForce() const { return measured_slide_ > 1e-4 ? measured_force_ : 0; }
   bool crashed() const;
 
  private:
@@ -61,16 +62,18 @@ class Simulation {
   RotorMap true_map_;
   Motion state_;
   Eigen::VectorXd rotor_, command_;
-  Vec3 acceleration_ = Vec3(0, 0, 0), wind_now_ = Vec3::Zero(), gyro_bias_, accel_bias_,
-       force_bias_, measured_force_ = Vec3::Zero();
+  Vec3 acceleration_ = Vec3(0, 0, 0), wind_now_ = Vec3::Zero(), gyro_bias_, accel_bias_;
+  double force_bias_ = 0, measured_force_ = 0, measured_slide_ = 0;
+  std::array<double, 4> range_bias_{};
   ContactForce contact_;
   Estimator estimator_;
   Controller controller_;
   std::deque<Motion> past_;
-  std::deque<Vec3> force_past_;
+  std::deque<std::array<double, 2>> force_past_;
   double time_ = 0, next_fix_ = 0, wind_scale_ = 1, wind_left_ = 0;
   Vec3 shove_ = Vec3::Zero();
   double shove_left_ = 0;
+  Vec3 place_ = Vec3::Zero();
   Truth truth_;
   long slide_samples_ = 0;
   bool had_reading_ = false;

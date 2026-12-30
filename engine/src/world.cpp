@@ -61,40 +61,73 @@ Vec3 Wind::step(double dt) {
 ContactForce ProbePad::step(const Parameters& parameters, const Wall& wall, const Vec3& position,
                             const Mat3& attitude, const Vec3& velocity, const Vec3& spin,
                             double dt) {
-  const double stiffness = parameters.probe_stiffness * parameters.wall_stiffness /
-                           (parameters.probe_stiffness + parameters.wall_stiffness) / 4;
-  const double damping = parameters.probe_damping / 4;
-  ContactForce out;
+  const double pad_stiffness = parameters.pad_stiffness / 4;
   const Vec3 facing = -wall.normal(position + attitude * parameters.tip);
   const Mat3 pad =
       parameters.tilted_rotors
           ? attitude
-          : Mat3(Eigen::Quaterniond::FromTwoVectors(attitude.col(0), facing) * attitude);
-  for (int i = 0; i < 4; ++i) {
-    const double angle = kPi / 4 + i * kPi / 2;
-    const Vec3 arm = attitude * parameters.tip +
-                     pad * (parameters.pad_radius * Vec3(0, std::cos(angle), std::sin(angle)));
-    const Vec3 point = position + arm;
-    const Vec3 moving = velocity + spin.cross(arm);
-    const double depth = -wall.distance(point);
-    Vec3& stretch = stretch_[size_t(i)];
-    if (depth <= 0) {
+          : Mat3(Eigen::Quaterniond::FromTwoVectors(attitude * parameters.probe_axis, facing) *
+                 attitude);
+  std::array<Vec3, 4> arms;
+  std::array<double, 4> depths;
+  for (size_t i = 0; i < 4; ++i) {
+    const double angle = kPi / 4 + double(i) * kPi / 2;
+    arms[i] = attitude * parameters.tip +
+              pad * (parameters.pad_radius * Vec3(0, std::cos(angle), std::sin(angle)));
+    depths[i] = -wall.distance(position + arms[i]);
+  }
+
+  // The nose is light, so the pads and its spring always balance. Both sides change steadily with
+  // the slide, so halving finds where they meet.
+  const auto pads = [&](double slide) {
+    double sum = 0;
+    for (const double depth : depths) {
+      sum += pad_stiffness * std::max(0.0, depth - slide);
+    }
+    return sum;
+  };
+  const auto holder = [&](double slide) {
+    const double speed = (slide - slide_) / dt;
+    return parameters.preload + parameters.probe_stiffness * slide +
+           parameters.probe_damping * speed +
+           parameters.bearing_friction * std::tanh(speed / 0.002);
+  };
+  double low = 0;
+  double high = parameters.travel;
+  if (pads(low) <= holder(low)) {
+    high = low;
+  } else if (pads(high) >= holder(high)) {
+    low = high;
+  }
+  while (high - low > 1e-10) {
+    const double middle = (low + high) / 2;
+    (pads(middle) > holder(middle) ? low : high) = middle;
+  }
+  slide_ = (low + high) / 2;
+
+  ContactForce out;
+  out.slide = slide_;
+  out.spring = parameters.preload + parameters.probe_stiffness * slide_;
+  for (size_t i = 0; i < 4; ++i) {
+    const double press = pad_stiffness * (depths[i] - slide_);
+    Vec3& stretch = stretch_[i];
+    if (press <= 0) {
       stretch.setZero();
       continue;
     }
-    const Vec3 out_of_wall = wall.normal(point);
-    const double press = std::max(0.0, stiffness * depth - damping * moving.dot(out_of_wall));
+    const Vec3 moving = velocity + spin.cross(arms[i]);
+    const Vec3 out_of_wall = wall.normal(position + arms[i]);
     const Vec3 sliding = moving - moving.dot(out_of_wall) * out_of_wall;
     stretch += dt * sliding;
     stretch -= stretch.dot(out_of_wall) * out_of_wall;
-    Vec3 grip = -0.5 * stiffness * stretch - 0.5 * damping * sliding;
+    Vec3 grip = -parameters.side_stiffness / 4 * stretch - parameters.side_damping / 4 * sliding;
     if (const double limit = parameters.friction * press; grip.norm() > limit) {
       grip *= limit / grip.norm();
-      stretch = -(grip + 0.5 * damping * sliding) / (0.5 * stiffness);
+      stretch = -(grip + parameters.side_damping / 4 * sliding) / (parameters.side_stiffness / 4);
     }
     const Vec3 force = press * out_of_wall + grip;
     out.force += force;
-    out.torque += arm.cross(force);
+    out.torque += arms[i].cross(force);
     out.normal += press;
   }
   return out;
