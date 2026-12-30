@@ -17,7 +17,7 @@ Project page, with the simulation running live: {siteUrl}
 - The controller still works with a force signal that is {latencyHeld} ms late.
 - The rotors can push {push} N while hovering level, for {power}% more hover power than upright ones.
 
-A reading counts if the true force on the wall stayed within 10% of {force} N for {hold} s.
+A reading counts if the true force on the wall stayed within 10% of {force} N for {hold} s and the probe is within 5 cm of its spot.
 
 ## Where the Numbers Come From
 

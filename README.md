@@ -17,7 +17,7 @@ Project page, with the simulation running live: https://whoistristanwilson.com/c
 - The controller still works with a force signal that is 80 ms late.
 - The rotors can push 8.5 N while hovering level, for 37% more hover power than upright ones.
 
-A reading counts if the true force on the wall stayed within 10% of 5 N for 2 s.
+A reading counts if the true force on the wall stayed within 10% of 5 N for 2 s and the probe is within 5 cm of its spot.
 
 ## Where the Numbers Come From
 
